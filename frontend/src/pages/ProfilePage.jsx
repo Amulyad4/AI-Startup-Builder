@@ -44,11 +44,11 @@ export default function ProfilePage({ go, user, setUser }) {
       <div className="p-4 sm:p-6 md:p-8 max-w-6xl w-full mx-auto space-y-8 animate-fadeUp text-left">
         
         {/* Founder Hero Header Card */}
-        <div className="bento-card p-6 sm:p-8 rounded-3xl border border-border bg-surface flex flex-col sm:flex-row items-center justify-between gap-6 shadow-lg hover:border-cyan-500/50 transition-all">
+        <div className="bento-card p-6 sm:p-8 rounded-lg border border-border bg-surface flex flex-col sm:flex-row items-center justify-between gap-6 hover:border-borderContrast transition-all">
           <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
             
             {/* Avatar Circle */}
-            <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-cyan-500 via-indigo-600 to-purple-600 text-white flex items-center justify-center font-display font-extrabold text-3xl shadow-cyber-cyan shrink-0">
+            <div className="w-20 h-20 rounded-lg bg-accent hover:bg-accentStrong text-accentInk flex items-center justify-center font-display font-extrabold text-3xl shrink-0">
               {(user?.name || "F").charAt(0).toUpperCase()}
             </div>
 
@@ -57,12 +57,12 @@ export default function ProfilePage({ go, user, setUser }) {
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-text">
                   {user?.name || "Founder Workspace"}
                 </h1>
-                <span className="font-mono text-[10px] font-bold text-cyan-400 bg-cyan-500/10 px-2.5 py-0.5 rounded-full border border-cyan-500/20">
+                <span className="font-mono text-[11px] font-bold text-accentText bg-accentSoft px-2.5 py-0.5 rounded-full border border-accent/30">
                   PRO FOUNDER TIER
                 </span>
               </div>
               <p className="text-xs text-textMuted font-mono flex items-center justify-center sm:justify-start gap-1.5">
-                <Mail size={13} className="text-cyan-400" /> {user?.email || "founder@startup.com"}
+                <Mail size={13} className="text-accentText" /> {user?.email || "founder@startup.com"}
               </p>
               <p className="text-[11px] text-textMuted font-mono">
                 Active Workspace · <strong className="text-text">AI Specialist Engine Online</strong>
@@ -73,7 +73,7 @@ export default function ProfilePage({ go, user, setUser }) {
           <div className="flex items-center gap-3 shrink-0">
             <button
               onClick={() => go("settings")}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-surfaceAlt border border-border text-text hover:bg-border transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-bold bg-surfaceAlt border border-border text-text hover:bg-border transition-all cursor-pointer shadow-xs"
             >
               <Settings size={14} /> Workspace Settings
             </button>
@@ -83,7 +83,7 @@ export default function ProfilePage({ go, user, setUser }) {
                 if (setUser) setUser(null);
                 go("landing");
               }}
-              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-500 border border-rose-500/30 bg-surface hover:bg-rose-500/10 transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-bold text-statusErr border border-statusErr/30 bg-surface hover:bg-statusErr/10 transition-all cursor-pointer"
             >
               <LogOut size={14} /> Sign Out
             </button>
@@ -102,10 +102,10 @@ export default function ProfilePage({ go, user, setUser }) {
             return (
               <div
                 key={sIdx}
-                className="bento-card p-5 rounded-3xl border border-border bg-surface space-y-2 shadow-xs hover:border-cyan-500/50 hover:shadow-cyber-cyan transition-all"
+                className="bento-card p-5 rounded-lg border border-border bg-surface space-y-2 shadow-xs hover:border-borderContrast hover: transition-all"
               >
                 <div className="flex items-center justify-between text-textMuted">
-                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider">{stat.label}</span>
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider">{stat.label}</span>
                   <StatIcon size={16} style={{ color: stat.color }} />
                 </div>
                 <span className="font-display font-extrabold text-xl sm:text-2xl text-text block">
@@ -121,14 +121,14 @@ export default function ProfilePage({ go, user, setUser }) {
           
           {/* Left 2 Cols: Activity Timeline */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="bento-card p-6 rounded-3xl border border-border bg-surface space-y-4 shadow-xs">
+            <div className="bento-card p-6 rounded-lg border border-border bg-surface space-y-4 shadow-xs">
               <div className="flex items-center justify-between border-b border-border pb-4">
-                <h3 className="font-display font-bold text-base text-text flex items-center gap-2">
-                  <Activity size={18} className="text-cyan-400" /> Recent AI Blueprint Runs
+                <h3 className="font-display text-xl text-text flex items-center gap-2">
+                  <Activity size={18} className="text-accentText" /> Recent AI Blueprint Runs
                 </h3>
                 <button
                   onClick={() => go("history")}
-                  className="font-mono text-xs font-bold text-cyan-400 hover:underline border-none bg-transparent cursor-pointer"
+                  className="font-mono text-xs font-bold text-accentText hover:underline border-none bg-transparent cursor-pointer"
                 >
                   View All History →
                 </button>
@@ -139,7 +139,7 @@ export default function ProfilePage({ go, user, setUser }) {
                   <p className="text-xs text-textMuted">No blueprint activity recorded yet.</p>
                   <button
                     onClick={() => go("questions")}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cyan-500 via-indigo-600 to-purple-600 border-none cursor-pointer shadow-cyber-cyan"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold text-accentInk bg-accent hover:bg-accentStrong border-none cursor-pointer"
                   >
                     Start First Idea Intake →
                   </button>
@@ -156,10 +156,10 @@ export default function ProfilePage({ go, user, setUser }) {
                         }
                         go("results");
                       }}
-                      className="p-4 rounded-2xl bg-surfaceAlt border border-border hover:border-cyan-500/40 transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
+                      className="p-4 rounded-lg bg-surfaceAlt border border-border hover:border-borderContrast transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
                     >
                       <div className="space-y-1">
-                        <h4 className="font-display font-bold text-sm text-text group-hover:text-cyan-400 transition-colors">
+                        <h4 className="font-semibold text-sm text-text group-hover:text-accentText transition-colors">
                           "{act.title}"
                         </h4>
                         <p className="text-[11px] text-textMuted font-mono">
@@ -169,7 +169,7 @@ export default function ProfilePage({ go, user, setUser }) {
 
                       <div className="flex items-center gap-2 shrink-0">
                         {act.feasibility && (
-                          <span className="font-mono text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                          <span className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full bg-statusOkSoft text-statusOk border border-statusOk/30">
                             Feasibility: {act.feasibility}
                           </span>
                         )}
@@ -184,34 +184,34 @@ export default function ProfilePage({ go, user, setUser }) {
 
           {/* Right 1 Col: Workspace Integrations */}
           <div className="space-y-4">
-            <div className="bento-card p-6 rounded-3xl border border-border bg-surface space-y-4 shadow-xs">
-              <h3 className="font-display font-bold text-base text-text flex items-center gap-2 border-b border-border pb-4">
-                <Database size={18} className="text-cyan-400" /> Workspace Status
+            <div className="bento-card p-6 rounded-lg border border-border bg-surface space-y-4 shadow-xs">
+              <h3 className="font-display text-xl text-text flex items-center gap-2 border-b border-border pb-4">
+                <Database size={18} className="text-accentText" /> Workspace Status
               </h3>
 
               <div className="space-y-3 font-mono text-xs">
-                <div className="p-3 rounded-2xl bg-surfaceAlt border border-border space-y-1">
+                <div className="p-3 rounded-lg bg-surfaceAlt border border-border space-y-1">
                   <div className="flex justify-between items-center">
-                    <span className="text-textMuted text-[10px]">DATABASE CACHE</span>
-                    <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">● CONNECTED</span>
+                    <span className="text-textMuted text-[11px]">STORAGE</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-statusOkSoft text-statusOk border border-statusOk/30">Browser</span>
                   </div>
-                  <p className="font-bold text-text text-[11px]">Local & Vector Store</p>
+                  <p className="font-bold text-text text-[11px]">Saved in this browser (local storage)</p>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-surfaceAlt border border-border space-y-1">
+                <div className="p-3 rounded-lg bg-surfaceAlt border border-border space-y-1">
                   <div className="flex justify-between items-center">
-                    <span className="text-textMuted text-[10px]">SWARM ENGINE</span>
-                    <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">10 ONLINE</span>
+                    <span className="text-textMuted text-[11px]">AGENTS</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-accentSoft text-accentText border border-accent/30">10 agents</span>
                   </div>
-                  <p className="font-bold text-text text-[11px]">Specialist Orchestrator</p>
+                  <p className="font-bold text-text text-[11px]">Sequential specialist pipeline</p>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-surfaceAlt border border-border space-y-1">
+                <div className="p-3 rounded-lg bg-surfaceAlt border border-border space-y-1">
                   <div className="flex justify-between items-center">
-                    <span className="text-textMuted text-[10px]">EXPORT FORMAT</span>
-                    <span className="text-[9px] font-bold px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">TXT / MD</span>
+                    <span className="text-textMuted text-[11px]">EXPORT FORMAT</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-accentSoft text-accentText border border-accent/30">PDF / MD / JSON</span>
                   </div>
-                  <p className="font-bold text-text text-[11px]">Formatted Blueprint & Slides</p>
+                  <p className="font-bold text-text text-[11px]">Blueprint export formats</p>
                 </div>
               </div>
             </div>

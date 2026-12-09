@@ -4,6 +4,9 @@
  */
 
 import { jsPDF } from "jspdf";
+import { AGENTS } from "../constants";
+import { buildReport } from "../lib/reportModel";
+import { deriveKpis, formatMoney } from "../lib/metrics";
 
 // Clean short project name generator (e.g. "AiDirectConsumer", "AutonomousDrone")
 export function getShortProjectName(idea) {
@@ -444,25 +447,60 @@ export async function downloadBlueprintDOCX(intakeData, reports) {
 
 /**
  * Export Blueprint to Markdown (.md)
+ * Uses the same Summary / Findings / Risks / Recommendations template as the UI.
  */
 export async function downloadBlueprintMarkdown(intakeData, reports) {
-  const ideaTitle = intakeData?.idea || "AI Startup Architecture";
-  const shortName = getShortProjectName(ideaTitle);
-  const filename = `${shortName}_blueprint_${getExportTimestamp()}.md`;
+  const ideaTitle = intakeData?.idea || "Startup blueprint";
+  const filename = `${getShortProjectName(ideaTitle)}_blueprint_${getExportTimestamp()}.md`;
+  const raw = reports?._raw || {};
+  const kpis = deriveKpis(raw);
 
-  let md = `# SWARM BLUEPRINT REPORT: ${ideaTitle}\n\n`;
-  md += `*Comprehensive Multi-Agent Synthesis Document · Powered by Google Gemini Swarm*\n\n`;
-  md += `- **Sector**: ${intakeData?.industry || "SaaS / B2B"}\n`;
-  md += `- **Date**: ${new Date().toLocaleString()}\n`;
-  md += `- **Status**: Complete (10 Agents Synchronized)\n\n---\n\n`;
+  const bullets = (items) => items.map((i) => `- ${i}`).join("\n");
+  let md = `# ${ideaTitle}\n\n`;
+  md += `- **Sector:** ${intakeData?.industry || "n/a"}\n`;
+  md += `- **Generated:** ${new Date(reports?._meta?.at || Date.now()).toLocaleString()}\n`;
+  md += `- **Data coverage:** ${kpis.coverage}/${kpis.coverageTotal} headline figures reported\n\n`;
+  md += `## Executive summary\n\n| Metric | Value |\n| --- | --- |\n`;
+  md += `| Feasibility | ${kpis.feasibility != null ? `${kpis.feasibility} / 100` : "Not reported"} |\n`;
+  md += `| TAM | ${kpis.tam != null ? formatMoney(kpis.tam) : "Not reported"} |\n`;
+  md += `| Setup capital | ${kpis.setup != null ? formatMoney(kpis.setup) : "Not reported"} |\n`;
+  md += `| Break-even | ${kpis.breakEvenMonths != null ? `${kpis.breakEvenMonths} months` : "Not reported"} |\n`;
+  md += `| ROI | ${kpis.roi || "Not reported"} |\n\n`;
+  md += `> Figures are model estimates, not sourced market data. Verify before relying on them.\n\n---\n\n`;
 
-  const keys = Object.keys(reports || {}).filter(k => k !== "_raw");
-  keys.forEach((key, idx) => {
-    md += `## Chapter ${idx + 1}: ${key.toUpperCase()}\n\n`;
-    md += `${reports[key]}\n\n---\n\n`;
+  AGENTS.forEach((a) => {
+    const r = buildReport(a.key, raw, intakeData);
+    if (r.empty) return;
+    md += `## ${a.name}\n\n`;
+    if (r.summary) md += `${r.summary}\n\n`;
+    if (r.metrics.length) md += bullets(r.metrics.map((m) => `**${m.label}:** ${m.value}`)) + "\n\n";
+    if (r.findings.length) md += `### Key findings\n${bullets(r.findings)}\n\n`;
+    if (r.risks.length) md += `### Risks\n${bullets(r.risks)}\n\n`;
+    if (r.recommendations.length) md += `### Recommendations\n${bullets(r.recommendations)}\n\n`;
+    r.extras.forEach((e) => { md += `### ${e.title}\n${bullets(e.items)}\n\n`; });
+    r.tables.forEach((t) => {
+      md += `### ${t.title}\n\n| ${t.columns.join(" | ")} |\n| ${t.columns.map(() => "---").join(" | ")} |\n`;
+      md += t.rows.map((row) => `| ${row.map((c) => String(c).replace(/\|/g, "/")).join(" | ")} |`).join("\n") + "\n\n";
+    });
   });
 
-  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-  triggerDownload(blob, filename);
+  triggerDownload(new Blob([md], { type: "text/markdown;charset=utf-8" }), filename);
+  return { success: true, filename };
+}
+
+/**
+ * Export Blueprint to JSON: the raw agent output plus the normalised KPIs.
+ */
+export async function downloadBlueprintJSON(intakeData, reports) {
+  const filename = `${getShortProjectName(intakeData?.idea)}_blueprint_${getExportTimestamp()}.json`;
+  const payload = {
+    idea: intakeData?.idea || null,
+    sector: intakeData?.industry || null,
+    generatedAt: new Date(reports?._meta?.at || Date.now()).toISOString(),
+    source: reports?._meta?.source || "unknown",
+    kpis: deriveKpis(reports?._raw || {}),
+    agents: reports?._raw || {},
+  };
+  triggerDownload(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }), filename);
   return { success: true, filename };
 }

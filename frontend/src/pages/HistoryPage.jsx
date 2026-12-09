@@ -55,7 +55,7 @@ export default function HistoryPage({ go, user, setUser }) {
         <div className="border-b border-border pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="font-display text-2xl sm:text-3xl font-black text-text flex items-center gap-3">
-              <History size={26} className="text-cyan-400" /> Execution History & Saved Blueprints
+              <History size={26} className="text-accentText" /> Execution History & Saved Blueprints
             </h1>
             <p className="text-xs sm:text-sm text-textMuted leading-relaxed">
               Reopen previous startup idea executions directly into the interactive Results Thread or export saved reports.
@@ -65,7 +65,7 @@ export default function HistoryPage({ go, user, setUser }) {
           {historyList.length > 0 && (
             <button
               onClick={handleClearAll}
-              className="text-xs font-bold text-rose-500 border border-rose-500/30 px-3 py-1.5 rounded-xl bg-surface hover:bg-rose-500/10 cursor-pointer outline-none transition-all self-start sm:self-auto"
+              className="text-xs font-bold text-statusErr border border-statusErr/30 px-3 py-1.5 rounded-lg bg-surface hover:bg-statusErr/10 cursor-pointer outline-none transition-all self-start sm:self-auto"
             >
               Clear All History
             </button>
@@ -73,19 +73,19 @@ export default function HistoryPage({ go, user, setUser }) {
         </div>
 
         {historyList.length === 0 ? (
-          <div className="bento-card p-12 rounded-3xl border border-border bg-surface text-center space-y-4 shadow-sm">
-            <div className="w-16 h-16 rounded-3xl bg-cyan-500/10 text-cyan-400 mx-auto flex items-center justify-center border border-cyan-500/20">
+          <div className="bento-card p-12 rounded-lg border border-border bg-surface text-center space-y-4 shadow-sm">
+            <div className="w-16 h-16 rounded-lg bg-accentSoft text-accentText mx-auto flex items-center justify-center border border-accent/30">
               <History size={32} />
             </div>
             <div className="space-y-1 max-w-md mx-auto">
-              <h3 className="font-display font-bold text-xl text-text">No Saved Blueprints Yet</h3>
+              <h3 className="font-display text-2xl text-text">No Saved Blueprints Yet</h3>
               <p className="text-xs text-textMuted leading-relaxed">
                 When you run the AI specialist agents on your startup ideas, your generated blueprints and pitch decks will be saved here for easy access.
               </p>
             </div>
             <button
               onClick={() => go("questions")}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cyan-500 via-indigo-600 to-purple-600 border-none cursor-pointer shadow-cyber-cyan hover:scale-[1.02] transition-all"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg text-xs font-bold text-accentInk bg-accent hover:bg-accentStrong border-none cursor-pointer hover:scale-[1.02] transition-all"
             >
               Start New Idea Intake <ArrowRight size={14} />
             </button>
@@ -95,24 +95,24 @@ export default function HistoryPage({ go, user, setUser }) {
             {historyList.map((item) => (
               <div
                 key={item.id}
-                className="bento-card p-6 rounded-3xl border border-border bg-surface flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 hover:border-cyan-500/40 transition-all"
+                className="bento-card p-6 rounded-lg border border-border bg-surface flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 hover:border-borderContrast transition-all"
               >
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-mono text-[10px] font-bold bg-cyan-500/10 text-cyan-400 px-2.5 py-0.5 rounded-full border border-cyan-500/20">
+                    <span className="font-mono text-[11px] font-bold bg-accentSoft text-accentText px-2.5 py-0.5 rounded-full border border-accent/30">
                       {item.industry || "SaaS / B2B"}
                     </span>
                     {item.feasibility && (
-                      <span className="font-mono text-[10px] font-bold bg-emerald-500/10 text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
+                      <span className="font-mono text-[11px] font-bold bg-statusOkSoft text-statusOk px-2.5 py-0.5 rounded-full border border-statusOk/30">
                         Fit Score {item.feasibility}
                       </span>
                     )}
-                    <span className="font-mono text-[10px] text-textMuted flex items-center gap-1">
+                    <span className="font-mono text-[11px] text-textMuted flex items-center gap-1">
                       <Calendar size={11} /> {item.date || "Recently"}
                     </span>
                   </div>
 
-                  <h3 className="font-display font-bold text-lg text-text">
+                  <h3 className="font-display text-2xl text-text">
                     "{item.title}"
                   </h3>
                   <p className="text-xs text-textMuted font-mono">
@@ -123,14 +123,14 @@ export default function HistoryPage({ go, user, setUser }) {
                 <div className="flex items-center gap-3 shrink-0">
                   <button
                     onClick={() => handleDeleteItem(item.id)}
-                    className="p-2 rounded-xl text-xs text-textMuted hover:text-rose-500 border border-border hover:border-rose-500/30 bg-surfaceAlt transition-all cursor-pointer"
+                    className="p-2 rounded-lg text-xs text-textMuted hover:text-statusErr border border-border hover:border-statusErr/30 bg-surfaceAlt transition-all cursor-pointer"
                     title="Remove from history"
                   >
                     Delete
                   </button>
                   <button
                     onClick={() => handleReopenThread(item)}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-cyan-500 via-indigo-600 to-purple-600 border-none cursor-pointer shadow-cyber-cyan hover:scale-[1.02] transition-all"
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-bold text-accentInk bg-accent hover:bg-accentStrong border-none cursor-pointer hover:scale-[1.02] transition-all"
                   >
                     Reopen Results Thread <ArrowRight size={14} />
                   </button>

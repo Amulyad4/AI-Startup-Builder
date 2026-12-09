@@ -1,160 +1,135 @@
 import React, { useEffect, useRef } from "react";
-import { useTheme } from "../context/ThemeContext";
 
-const prefersReducedMotion =
-  typeof window !== "undefined" &&
-  window.matchMedia &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/**
+ * One continuous backdrop for the whole app (mounted once in App).
+ *  - layered ambient glows that drift very slowly
+ *  - a light field of gold motes on three depth layers; scroll shifts the layers
+ *    at different rates so the page has depth without any per-section background
+ *  - a hairline grid that fades toward the edges
+ * Colours come from CSS variables, so it follows the theme. Pauses when the tab is
+ * hidden and draws a single still frame when reduced motion is requested.
+ */
+const LAYERS = [
+  { depth: 0.25, size: 0.7, alpha: 0.35, speed: 5 },
+  { depth: 0.55, size: 1.1, alpha: 0.5, speed: 9 },
+  { depth: 1.0, size: 1.7, alpha: 0.7, speed: 14 },
+];
 
-export default function AmbientBackground() {
+export default function AmbientBackground({ subtle = false }) {
   const canvasRef = useRef(null);
-  const { dark } = useTheme();
 
   useEffect(() => {
-    if (prefersReducedMotion) return;
-
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return undefined;
     const ctx = canvas.getContext("2d");
-    let animationFrameId;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let w = 0, h = 0, dpr = 1, raf = 0, running = true;
+    let motes = [];
+    let rgb = "212, 179, 107";
+    let boost = 1; // dark mode reads brighter
+    const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
+    let scrollY = 0, smoothScroll = 0;
 
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const handleResize = () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    const readTheme = () => {
+      const cs = getComputedStyle(document.documentElement);
+      rgb = cs.getPropertyValue("--particle").trim() || rgb;
+      boost = document.documentElement.classList.contains("dark") ? 1 : 0.85;
     };
-    window.addEventListener("resize", handleResize);
 
-    const mouse = { x: width / 2, y: height / 2 };
-    const handleMouseMove = (e) => {
-      mouse.x = e.clientX;
-      mouse.y = e.clientY;
-    };
-    window.addEventListener("pointermove", handleMouseMove);
-
-    // Soft, subtle ambient particle drift setup
-    const particleCount = Math.min(55, Math.floor((width * height) / 24000));
-    const particles = [];
-
-    for (let i = 0; i < particleCount; i++) {
-      particles.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vy: Math.random() * 0.35 + 0.15, // Slow, graceful floating velocity
-        vx: (Math.random() - 0.5) * 0.2,
-        length: Math.random() * 12 + 6,
-        size: Math.random() * 1.5 + 1.0,
-        colorType: Math.floor(Math.random() * 4), // Cyan, Indigo, Violet, Emerald
-        opacity: Math.random() * 0.20 + 0.10, // Soft ambient opacity
+    const seed = () => {
+      const count = Math.min(110, Math.round((w * h) / 16000));
+      motes = Array.from({ length: count }, () => {
+        const layer = LAYERS[Math.floor(Math.random() * LAYERS.length)];
+        const a = Math.random() * Math.PI * 2;
+        return {
+          x: Math.random() * w, y: Math.random() * h, layer,
+          vx: Math.cos(a) * layer.speed * 0.012, vy: Math.sin(a) * layer.speed * 0.012 - layer.speed * 0.004,
+          ph: Math.random() * 6.28, tw: 0.4 + Math.random() * 0.9,
+        };
       });
-    }
+    };
 
-    let gridOffset = 0;
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      seed();
+      if (reduce) draw(0);
+    };
 
-    const render = () => {
-      ctx.clearRect(0, 0, width, height);
-
-      // Elegant Subtle Palette
-      const cyan = dark ? "rgba(6, 182, 212, " : "rgba(8, 145, 178, ";
-      const indigo = dark ? "rgba(99, 102, 241, " : "rgba(79, 70, 229, ";
-      const violet = dark ? "rgba(168, 85, 247, " : "rgba(147, 51, 234, ";
-      const emerald = dark ? "rgba(16, 185, 129, " : "rgba(5, 150, 105, ";
-      const palette = [cyan, indigo, violet, emerald];
-
-      // Subtle Perspective Grid Lines
-      gridOffset = (gridOffset + 0.15) % 40;
-      ctx.lineWidth = 0.5;
-      ctx.strokeStyle = dark ? "rgba(6, 182, 212, 0.04)" : "rgba(79, 70, 229, 0.03)";
-
-      for (let x = 0; x < width; x += 45) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-      }
-      for (let y = gridOffset; y < height; y += 45) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-      }
-
-      // Soft Mouse Spotlight Glow
-      const grad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 380);
-      grad.addColorStop(0, dark ? "rgba(6, 182, 212, 0.08)" : "rgba(79, 70, 229, 0.05)");
-      grad.addColorStop(0.5, dark ? "rgba(168, 85, 247, 0.03)" : "rgba(8, 145, 178, 0.02)");
-      grad.addColorStop(1, "transparent");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
-
-      // Render Soft Floating Particles
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        p.y += p.vy;
-        p.x += p.vx;
-
-        if (p.y > height + 20) {
-          p.y = -20;
-          p.x = Math.random() * width;
+    const draw = (t) => {
+      ctx.clearRect(0, 0, w, h);
+      smoothScroll += (scrollY - smoothScroll) * 0.08;
+      pointer.x += (pointer.tx - pointer.x) * 0.04;
+      pointer.y += (pointer.ty - pointer.y) * 0.04;
+      for (const m of motes) {
+        if (!reduce) {
+          m.x += m.vx; m.y += m.vy;
+          if (m.x < -10) m.x = w + 10; else if (m.x > w + 10) m.x = -10;
+          if (m.y < -10) m.y = h + 10; else if (m.y > h + 10) m.y = -10;
         }
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-
-        const colorStr = palette[p.colorType];
-
-        // Draw soft glowing trail line
-        const lineGrad = ctx.createLinearGradient(p.x, p.y - p.length, p.x, p.y);
-        lineGrad.addColorStop(0, "transparent");
-        lineGrad.addColorStop(1, colorStr + p.opacity + ")");
-        ctx.strokeStyle = lineGrad;
-        ctx.lineWidth = p.size;
+        const d = m.layer.depth;
+        // Parallax: nearer motes shift more with scroll and pointer.
+        let py = (m.y - smoothScroll * 0.16 * d + pointer.y * 14 * d) % (h + 20);
+        if (py < -10) py += h + 20;
+        const px = m.x + pointer.x * 18 * d;
+        const tw = reduce ? 0.8 : 0.55 + 0.45 * Math.sin(t * 0.0009 * m.tw + m.ph);
+        const a = m.layer.alpha * tw * boost * (subtle ? 0.6 : 1);
         ctx.beginPath();
-        ctx.moveTo(p.x, p.y - p.length);
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
-
-        // Draw soft glowing head dot
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = colorStr + (p.opacity * 1.5) + ")";
+        ctx.fillStyle = `rgba(${rgb}, ${a.toFixed(3)})`;
+        ctx.arc(px, py, m.layer.size, 0, 6.2832);
         ctx.fill();
       }
-
-      animationFrameId = requestAnimationFrame(render);
     };
 
-    render();
+    const loop = (t) => {
+      if (!running) return;
+      draw(t);
+      raf = requestAnimationFrame(loop);
+    };
 
+    const onScroll = () => { scrollY = window.scrollY; };
+    const onPointer = (e) => {
+      pointer.tx = (e.clientX / window.innerWidth - 0.5) * 2;
+      pointer.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+    };
+    const onVis = () => {
+      running = !document.hidden && !reduce;
+      if (running) raf = requestAnimationFrame(loop);
+    };
+
+    readTheme();
+    resize();
+    const mo = new MutationObserver(readTheme);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("resize", resize);
+    if (!reduce) {
+      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("pointermove", onPointer, { passive: true });
+      document.addEventListener("visibilitychange", onVis);
+      raf = requestAnimationFrame(loop);
+    }
     return () => {
-      window.removeEventListener("resize", handleResize);
-      window.removeEventListener("pointermove", handleMouseMove);
-      cancelAnimationFrame(animationFrameId);
+      running = false;
+      cancelAnimationFrame(raf);
+      mo.disconnect();
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", onPointer);
+      document.removeEventListener("visibilitychange", onVis);
     };
-  }, [dark]);
+  }, [subtle]);
 
   return (
-    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-bg transition-colors duration-500">
-      {/* HTML5 Canvas Falling Particle & Grid Layer */}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
-
-      {/* Elegant Soft Glowing Auroras */}
-      <div
-        className="absolute -top-36 -left-36 w-[600px] h-[600px] rounded-full blur-[140px] opacity-25 dark:opacity-15 pointer-events-none"
-        style={{
-          background: "radial-gradient(circle, var(--primary) 0%, transparent 75%)",
-        }}
-      />
-      <div
-        className="absolute top-1/2 -right-36 w-[550px] h-[550px] rounded-full blur-[130px] opacity-20 dark:opacity-12 pointer-events-none"
-        style={{
-          background: "radial-gradient(circle, var(--accent) 0%, transparent 75%)",
-        }}
-      />
-
-      {/* Dot Matrix Texture Overlay */}
-      <div className="absolute inset-0 bg-dot-texture opacity-10 pointer-events-none" />
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-bg">
+      {/* Ambient light: two slow glows, one warm, one cool-neutral for depth */}
+      <div className="ambient-glow ambient-glow-a" />
+      <div className="ambient-glow ambient-glow-b" />
+      <div className="absolute inset-0 bg-dot-texture opacity-[0.55]" style={{ WebkitMaskImage: "radial-gradient(ellipse 90% 80% at 50% 40%, #000 20%, transparent 85%)", maskImage: "radial-gradient(ellipse 90% 80% at 50% 40%, #000 20%, transparent 85%)" }} />
+      <canvas ref={canvasRef} className="absolute inset-0" />
+      <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse 110% 90% at 50% 50%, transparent 55%, var(--bg) 100%)", opacity: 0.8 }} />
     </div>
   );
 }

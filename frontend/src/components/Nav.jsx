@@ -1,184 +1,250 @@
-import React, { useState } from "react";
-import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "framer-motion";
-import { ArrowRight, Menu, X, LogOut, LayoutDashboard, Sliders, User, Sparkles, CheckSquare, History, Settings } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { motion } from "framer-motion";
+import { ArrowRight, Menu, X, LogOut } from "lucide-react";
 import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
-import MagneticButton from "./motion/MagneticButton";
+import { scrollToId } from "../hooks/useSmoothScroll";
+
+const SECTIONS = [
+  { id: "agents", label: "Agents" },
+  { id: "process", label: "Process" },
+  { id: "deliverables", label: "Deliverables" },
+];
 
 export default function Nav({ go, current, user, setUser }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const { scrollY } = useScroll();
 
-  useMotionValueEvent(scrollY, "change", (latest) => {
-    setScrolled(latest > 12);
-  });
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
-  const links = [
-    ...(user ? [
-      { id: "dashboard", label: "Dashboard" },
-      { id: "questions", label: "Idea Intake" },
-      { id: "history", label: "History" },
-      { id: "profile", label: "Profile" },
-      { id: "landing", label: "Overview" },
-    ] : [
-      { id: "landing", label: "Overview" },
-      { id: "auth", label: "Sign in" }
-    ]),
-  ];
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  // Scroll-spy for the landing page sections
+  const [section, setSection] = useState(null);
+  useEffect(() => {
+    if (current !== "landing") { setSection(null); return undefined; }
+    const els = SECTIONS.map((x) => document.getElementById(x.id)).filter(Boolean);
+    if (!els.length || !("IntersectionObserver" in window)) return undefined;
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) setSection(e.target.id); }),
+      { rootMargin: "-40% 0px -55% 0px" }
+    );
+    els.forEach((el) => io.observe(el));
+    const onTop = () => { if (window.scrollY < 200) setSection(null); };
+    window.addEventListener("scroll", onTop, { passive: true });
+    return () => { io.disconnect(); window.removeEventListener("scroll", onTop); };
+  }, [current]);
+
+  const onLanding = current === "landing";
+  const links = onLanding
+    ? [
+        ...SECTIONS.map((x) => ({ ...x, anchor: true })),
+        ...(user ? [{ id: "dashboard", label: "Dashboard" }] : [{ id: "auth", label: "Sign in" }]),
+      ]
+    : user
+    ? [
+        { id: "dashboard", label: "Dashboard" },
+        { id: "questions", label: "New idea" },
+        { id: "history", label: "History" },
+        { id: "landing", label: "Home" },
+      ]
+    : [
+        { id: "landing", label: "Home" },
+        { id: "auth", label: "Sign in" },
+      ];
 
   return (
     <header
-      className={`sticky top-0 z-40 backdrop-blur-md border-b transition-all duration-300 ${
+      className={`sticky top-0 z-40 border-b transition-[background-color,border-color,backdrop-filter] duration-500 ${
         scrolled
-          ? "bg-surface/90 border-border shadow-xs"
-          : "bg-surface/60 border-border/40"
+          ? "bg-bg/75 backdrop-blur-xl border-border"
+          : "bg-transparent border-transparent"
       }`}
     >
-      <div
-        className={`max-w-7xl mx-auto px-6 flex items-center justify-between transition-all duration-300 ${
-          scrolled ? "py-2.5" : "py-3.5"
-        }`}
-      >
-        {/* Brand Logo */}
+      <div className={`max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between gap-4 transition-[height] duration-500 ${scrolled ? "h-14" : "h-16"}`}>
         <button
+          type="button"
           onClick={() => go(user ? "dashboard" : "landing")}
-          className="cursor-pointer border-none bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg"
-          title={user ? "Go to Dashboard" : "Home"}
+          className="cursor-pointer border-none bg-transparent p-1 -ml-1 rounded-lg text-left"
+          aria-label={user ? "StartupBuilder Dashboard" : "StartupBuilder Home"}
         >
-          <Logo />
+          <Logo size="compact" />
         </button>
 
-        {/* Desktop Links */}
-        <nav className="hidden md:flex items-center gap-1 font-body text-xs font-semibold">
-          {links.map((l) => {
-            const isActive = current === l.id;
-            return (
-              <button
-                key={l.id}
-                onClick={() => go(l.id)}
-                className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer border outline-none ${
-                  isActive
-                    ? "text-primary bg-primarySoft border-primary/30 font-bold shadow-xs"
-                    : "text-textMuted border-transparent hover:text-text hover:bg-surfaceAlt hover:border-border"
-                }`}
-              >
-                {l.label}
-              </button>
-            );
-          })}
+        <nav aria-label="Primary" className="hidden md:flex items-center">
+          <ul className="flex items-center gap-1 list-none m-0 p-0">
+            {links.map((l) => {
+              const isActive = l.anchor ? section === l.id : current === l.id && !onLanding;
+              const act = () => (l.anchor ? scrollToId(l.id) : go(l.id));
+              return (
+                <li key={l.id}>
+                  <button
+                    type="button"
+                    onClick={act}
+                    aria-current={isActive ? (l.anchor ? "location" : "page") : undefined}
+                    className={`relative px-3.5 py-2 whitespace-nowrap text-xs font-medium tracking-[0.06em] uppercase transition-colors duration-300 cursor-pointer border-none bg-transparent ${
+                      isActive ? "text-text" : "text-textMuted hover:text-text"
+                    }`}
+                  >
+                    <span>{l.label}</span>
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-underline"
+                        aria-hidden="true"
+                        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute inset-x-3.5 -bottom-0.5 h-px bg-accent"
+                      />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
-        {/* Action Group Right */}
         <div className="flex items-center gap-3">
           <ThemeToggle />
 
           {user ? (
-            <div className="hidden sm:flex items-center gap-2 bg-surface border border-border px-3 py-1.5 rounded-xl shadow-xs text-xs font-semibold">
+            <div className="hidden sm:flex items-center gap-2 bg-surface border border-border px-2.5 py-1.5 rounded-lg text-xs">
               <button
+                type="button"
                 onClick={() => go("profile")}
-                className="flex items-center gap-2 border-none bg-transparent cursor-pointer p-0 text-left outline-none hover:opacity-85"
+                className="flex items-center gap-2 border-none bg-transparent cursor-pointer p-0 text-left hover:opacity-85"
               >
-                <div className="w-5 h-5 rounded-md bg-gradient-to-br from-primary to-accent text-white flex items-center justify-center text-[10px] font-mono font-bold uppercase">
+                <span className="w-6 h-6 rounded bg-accentSoft border border-accent/40 text-accentText flex items-center justify-center text-[11px] font-mono font-semibold uppercase">
                   {user.name.charAt(0)}
-                </div>
-                <span className="text-text max-w-[90px] truncate">{user.name}</span>
+                </span>
+                <span className="text-text font-medium max-w-[100px] truncate">
+                  {user.name}
+                </span>
               </button>
-              <div className="w-[1px] h-3.5 bg-border" />
+              <span className="w-px h-3.5 bg-border" aria-hidden="true" />
               <button
+                type="button"
                 onClick={() => {
                   setUser(null);
                   go("landing");
                 }}
-                title="Sign Out"
-                className="text-textMuted hover:text-rose-500 cursor-pointer flex items-center gap-1 border-none bg-transparent p-0 outline-none transition-colors"
+                aria-label="Sign out"
+                className="text-textMuted hover:text-statusErr cursor-pointer flex items-center p-1 border-none bg-transparent transition-colors"
               >
-                <LogOut size={13} />
+                <LogOut size={14} aria-hidden="true" />
               </button>
             </div>
           ) : (
-            <MagneticButton
+            <button
+              type="button"
               onClick={() => go("questions")}
-              strength={6}
-              className="group flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer shadow-md hover:shadow-primary/30 bg-gradient-to-r from-primary to-indigo-600 border-none outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="hidden lg:inline-flex whitespace-nowrap items-center gap-2 px-4 py-2 rounded-md text-xs font-semibold tracking-wide text-accentInk bg-accent hover:bg-accentStrong btn-sheen transition-colors cursor-pointer border border-transparent"
             >
-              Get started <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-0.5" />
-            </MagneticButton>
+              <span>Start with your idea</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </button>
           )}
 
-          {/* Mobile Menu Trigger */}
           <button
-            className="md:hidden text-text cursor-pointer border border-border p-2 rounded-xl bg-surface hover:bg-surfaceAlt outline-none"
+            type="button"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 text-text cursor-pointer border border-border rounded-lg bg-surface hover:border-borderContrast transition-colors"
             onClick={() => setOpen((o) => !o)}
-            aria-label="Toggle menu"
+            aria-expanded={open}
+            aria-controls="primary-mobile-nav"
+            aria-label={open ? "Close navigation menu" : "Open navigation menu"}
           >
-            {open ? <X size={18} /> : <Menu size={18} />}
+            {open ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="md:hidden overflow-hidden flex flex-col px-6 bg-surface border-b border-border shadow-lg"
-          >
-            <div className="py-4 flex flex-col gap-1.5">
-              {links.map((l) => (
-                <button
-                  key={l.id}
-                  onClick={() => {
-                    go(l.id);
-                    setOpen(false);
-                  }}
-                  className={`text-left px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border outline-none ${
-                    current === l.id
-                      ? "text-primary bg-primarySoft border-primary/30 font-bold"
-                      : "text-textMuted border-transparent hover:bg-surfaceAlt hover:text-text"
-                  }`}
-                >
-                  {l.label}
-                </button>
-              ))}
+      {open && (
+        <div
+          id="primary-mobile-nav"
+          className="md:hidden border-t border-border bg-bg/95 backdrop-blur-xl px-5 py-4"
+        >
+          <nav aria-label="Mobile Primary">
+            <ul className="flex flex-col gap-1 list-none m-0 p-0">
+              {links.map((l) => {
+                const isActive = l.anchor ? section === l.id : current === l.id && !onLanding;
+                return (
+                  <li key={l.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        if (l.anchor) scrollToId(l.id); else go(l.id);
+                      }}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`w-full text-left px-3.5 py-3 rounded-lg text-xs font-medium transition-colors cursor-pointer border flex items-center justify-between ${
+                        isActive
+                          ? "text-text bg-surface border-borderContrast"
+                          : "text-textMuted border-transparent hover:bg-surfaceAlt hover:text-text"
+                      }`}
+                    >
+                      <span>{l.label}</span>
+                      {isActive && (
+                        <span className="font-mono text-micro uppercase text-accentText">
+                          Active
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
 
-              {user ? (
-                <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-surfaceAlt border border-border mt-2">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-primary text-white flex items-center justify-center font-mono font-bold text-xs">
-                      {user.name.charAt(0).toUpperCase()}
-                    </div>
-                    <span className="font-semibold text-xs text-text">{user.name}</span>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setUser(null);
-                      setOpen(false);
-                      go("landing");
-                    }}
-                    className="text-xs text-rose-500 font-bold flex items-center gap-1 cursor-pointer border-none bg-transparent"
-                  >
-                    <LogOut size={13} /> Sign Out
-                  </button>
+          <div className="mt-4 pt-3 border-t border-border">
+            {user ? (
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-lg bg-surface border border-border">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded bg-accentSoft border border-accent/40 text-accentText flex items-center justify-center font-mono font-semibold text-xs uppercase shrink-0">
+                    {user.name.charAt(0)}
+                  </span>
+                  <span className="font-medium text-xs text-text truncate">
+                    {user.name}
+                  </span>
                 </div>
-              ) : (
                 <button
+                  type="button"
                   onClick={() => {
-                    go("questions");
+                    setUser(null);
                     setOpen(false);
+                    go("landing");
                   }}
-                  className="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-primary to-indigo-600 mt-2 border-none outline-none cursor-pointer"
+                  className="text-xs text-statusErr font-medium inline-flex items-center gap-1.5 cursor-pointer border-none bg-transparent py-1 px-2"
                 >
-                  Get started <ArrowRight size={14} />
+                  <LogOut size={13} aria-hidden="true" />
+                  <span>Sign out</span>
                 </button>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  go("questions");
+                  setOpen(false);
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-xs font-semibold text-accentInk bg-accent hover:bg-accentStrong border-none cursor-pointer transition-colors"
+              >
+                <span>Start with your idea</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

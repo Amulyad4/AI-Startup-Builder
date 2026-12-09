@@ -1,43 +1,16 @@
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { DUR, EASE } from "../../lib/motion";
 
-// Premium, physically-plausible page transition:
-// a soft blur + rise + fade, tuned to feel "expensive" rather than bouncy.
-const variants = {
-  initial: {
-    opacity: 0,
-    y: 18,
-    filter: "blur(6px)",
-  },
-  animate: {
-    opacity: 1,
-    y: 0,
-    filter: "blur(0px)",
-    transition: {
-      duration: 0.55,
-      ease: [0.16, 1, 0.3, 1],
-      filter: { duration: 0.4 },
-    },
-  },
-  exit: {
-    opacity: 0,
-    y: -12,
-    filter: "blur(4px)",
-    transition: {
-      duration: 0.3,
-      ease: [0.4, 0, 1, 1],
-    },
-  },
-};
-
+/** Route transition: opacity + 8px translate only, tokenised timing. */
 export default function PageTransition({ children }) {
+  const reduce = useReducedMotion();
+  if (reduce) return <div>{children}</div>;
   return (
     <motion.div
-      variants={variants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      style={{ willChange: "opacity, transform, filter" }}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: DUR.page, ease: EASE.out } }}
+      exit={{ opacity: 0, transition: { duration: DUR.exit, ease: EASE.in } }}
     >
       {children}
     </motion.div>

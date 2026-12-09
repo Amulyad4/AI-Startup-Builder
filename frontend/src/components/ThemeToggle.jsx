@@ -9,31 +9,34 @@ export default function ThemeToggle() {
     <button
       onClick={toggle}
       type="button"
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      title={dark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      className="relative flex items-center justify-between w-16 h-8 rounded-full p-1 border cursor-pointer transition-all duration-300 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 bg-slate-200 border-slate-400 hover:border-slate-600 dark:bg-slate-800 dark:border-slate-600 dark:hover:border-slate-400 shadow-sm group"
+      aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
+      aria-pressed={dark}
+      className="relative inline-flex items-center justify-between w-14 h-7 rounded-full p-0.5 border border-borderContrast bg-surfaceAlt hover:border-accent transition-colors duration-200 cursor-pointer"
     >
-      {/* Track Background Status Indicators (Sun left, Moon right) */}
-      <span className="flex items-center justify-center w-5 h-5 text-amber-600 dark:text-slate-500 font-bold transition-opacity">
-        <Sun size={12} className={dark ? "opacity-40" : "opacity-100"} />
+      <span
+        className={`relative z-10 flex items-center justify-center w-6 h-6 transition-colors ${
+          !dark ? "text-accentInk" : "text-textMuted"
+        }`}
+        aria-hidden="true"
+      >
+        <Sun size={12} strokeWidth={2} />
       </span>
-      <span className="flex items-center justify-center w-5 h-5 text-slate-400 dark:text-indigo-400 font-bold transition-opacity">
-        <Moon size={12} className={dark ? "opacity-100" : "opacity-40"} />
+      <span
+        className={`relative z-10 flex items-center justify-center w-6 h-6 transition-colors ${
+          dark ? "text-accentInk" : "text-textMuted"
+        }`}
+        aria-hidden="true"
+      >
+        <Moon size={12} strokeWidth={2} />
       </span>
 
-      {/* Moving Sliding Thumb Circle */}
-      <div
-        className="absolute top-1 left-1 w-6 h-6 rounded-full flex items-center justify-center shadow-md border transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] bg-white border-slate-300 dark:bg-indigo-600 dark:border-indigo-400 group-hover:scale-105"
+      <span
+        aria-hidden="true"
+        className="absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-accent transition-transform duration-200 ease-out"
         style={{
-          transform: dark ? "translateX(32px)" : "translateX(0px)"
+          transform: dark ? "translateX(26px)" : "translateX(0px)",
         }}
-      >
-        {dark ? (
-          <Moon size={12} className="text-white shrink-0" />
-        ) : (
-          <Sun size={12} className="text-amber-500 shrink-0" />
-        )}
-      </div>
+      />
     </button>
   );
 }

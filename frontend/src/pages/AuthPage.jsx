@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Sparkles, User, AlertCircle, CheckCircle2, ShieldCheck, Terminal, Cpu, Bot, Users } from "lucide-react";
 import Footer from "../components/Footer";
-import authImg from "../assets/auth_ai_bots.png";
+import AgentConstellation from "../components/landing/AgentConstellation";
 
 const GoogleIcon = (props) => (
   <svg viewBox="0 0 24 24" width="16" height="16" {...props}>
@@ -22,6 +22,7 @@ const GithubIcon = (props) => (
 export default function AuthPage({ go, setUser }) {
   const [isSignUp, setIsSignUp] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [hoveredAgent, setHoveredAgent] = useState(null);
   
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -64,50 +65,36 @@ export default function AuthPage({ go, setUser }) {
   };
 
   return (
-    <div className="flex flex-col min-h-screen font-body text-text bg-bg">
+    <div className="flex flex-col min-h-screen font-body text-text">
       <div className="flex-1 grid lg:grid-cols-2 min-h-full">
         
-        {/* LEFT COLUMN: Comic AI Bots Working Side Panel */}
-        <div className="hidden lg:flex flex-col items-center justify-center relative p-12 border-r border-border bg-surface/40 backdrop-blur-md overflow-hidden space-y-6">
-          <div className="absolute inset-0 bg-dot-texture opacity-15 pointer-events-none" />
-          
-          <div className="w-full max-w-lg z-10 space-y-4">
-            <div className="relative group rounded-3xl overflow-hidden border border-border bg-surface shadow-2xl p-2.5 transition-all duration-300 hover:border-cyan-500/50 hover:shadow-cyber-cyan">
-              <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-cyan-500/20 via-indigo-500/20 to-purple-500/20 blur-xl opacity-75 group-hover:opacity-100 transition-opacity pointer-events-none" />
-              <img
-                src={authImg}
-                alt="AI Bots Typing & Thinking for Founder"
-                className="w-full h-auto rounded-2xl object-cover relative z-10 shadow-md"
-              />
+        {/* LEFT COLUMN: the system this account unlocks */}
+        <div className="hidden lg:flex flex-col items-center justify-center relative p-12 border-r border-border overflow-hidden">
+          <div className="w-full max-w-md z-10 space-y-8 text-left">
+            <AgentConstellation hovered={hoveredAgent} onHover={setHoveredAgent} />
+            <div className="space-y-3">
+              <p className="eyebrow">Venture Strategy Studio</p>
+              <h2 className="font-display text-3xl leading-tight text-text">Sign in to build your blueprint.</h2>
+              <p className="text-sm text-textMuted leading-relaxed">
+                Your idea goes to a supervisor and ten specialists who validate it, size the market, model the economics and draft the pitch.
+              </p>
             </div>
-          </div>
-
-          <div className="text-center max-w-md z-10 space-y-2 animate-fadeUp">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/10 text-cyan-400 font-mono text-[10px] font-bold uppercase border border-cyan-500/20">
-              <Bot size={13} /> 10 AI SPECIALISTS AT YOUR COMMAND
-            </div>
-            <h3 className="font-display text-2xl font-bold text-text">
-              Your AI Specialist Team is Ready
-            </h3>
-            <p className="text-xs text-textMuted leading-relaxed">
-              Sign in to dispatch your startup concept to 10 AI specialist agents who research markets, model financials, and draft pitch decks for you.
-            </p>
           </div>
         </div>
 
         {/* RIGHT COLUMN: Auth Panel */}
         <div className="flex items-center justify-center p-6 sm:p-12 relative z-10">
-          <div className="w-full max-w-md bg-surface border border-border p-8 rounded-3xl shadow-xl space-y-6 text-left animate-fadeUp hover:border-cyan-500/30 transition-all">
+          <div className="w-full max-w-md bg-surface/80 backdrop-blur-md border border-border p-8 sm:p-10 rounded-lg space-y-6 text-left animate-fadeUp">
             
             {/* Sign In vs Create Account Tabs */}
-            <div className="flex bg-surfaceAlt p-1 rounded-2xl border border-border">
+            <div className="flex bg-surfaceAlt p-1 rounded-lg border border-border">
               <button
                 type="button"
                 onClick={() => {
                   setIsSignUp(false);
                   setErrors({});
                 }}
-                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer border-none outline-none ${
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer border-none outline-none ${
                   !isSignUp
                     ? "bg-surface text-text shadow-sm"
                     : "text-textMuted hover:text-text"
@@ -121,7 +108,7 @@ export default function AuthPage({ go, setUser }) {
                   setIsSignUp(true);
                   setErrors({});
                 }}
-                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer border-none outline-none ${
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all cursor-pointer border-none outline-none ${
                   isSignUp
                     ? "bg-surface text-text shadow-sm"
                     : "text-textMuted hover:text-text"
@@ -133,7 +120,7 @@ export default function AuthPage({ go, setUser }) {
 
             {/* Title */}
             <div className="space-y-1">
-              <h1 className="font-display text-2xl font-bold tracking-tight text-text">
+              <h1 className="font-display text-3xl tracking-tight text-text">
                 {isSignUp ? "Create Founder Account" : "Welcome back"}
               </h1>
               <p className="text-xs text-textMuted leading-relaxed">
@@ -148,14 +135,14 @@ export default function AuthPage({ go, setUser }) {
               <button
                 type="button"
                 onClick={() => handleOAuth("Google")}
-                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-border bg-surface hover:bg-surfaceAlt text-text text-xs font-semibold outline-none cursor-pointer shadow-xs hover:border-cyan-500/40 transition-all"
+                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg border border-border bg-surface hover:bg-surfaceAlt text-text text-xs font-semibold outline-none cursor-pointer shadow-xs hover:border-borderContrast transition-all"
               >
                 <GoogleIcon /> Continue with Google
               </button>
               <button
                 type="button"
                 onClick={() => handleOAuth("GitHub")}
-                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl border border-border bg-surface hover:bg-surfaceAlt text-text text-xs font-semibold outline-none cursor-pointer shadow-xs hover:border-cyan-500/40 transition-all"
+                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg border border-border bg-surface hover:bg-surfaceAlt text-text text-xs font-semibold outline-none cursor-pointer shadow-xs hover:border-borderContrast transition-all"
               >
                 <GithubIcon /> Continue with GitHub
               </button>
@@ -163,7 +150,7 @@ export default function AuthPage({ go, setUser }) {
 
             <div className="flex items-center gap-3 my-2">
               <div className="h-[1px] flex-1 bg-border" />
-              <span className="text-[9px] font-mono text-textMuted uppercase tracking-widest">OR WITH EMAIL</span>
+              <span className="text-[11px] font-mono text-textMuted uppercase tracking-widest">OR WITH EMAIL</span>
               <div className="h-[1px] flex-1 bg-border" />
             </div>
 
@@ -189,13 +176,13 @@ export default function AuthPage({ go, setUser }) {
                           if (errors.name) setErrors((prev) => ({ ...prev, name: null }));
                         }}
                         placeholder="Sarah Connor"
-                        className={`w-full pl-10 pr-4 py-2.5 rounded-xl border outline-none text-xs bg-bg text-text transition-all font-medium ${
-                          errors.name ? "border-rose-500" : "border-border focus:border-cyan-400"
+                        className={`w-full pl-10 pr-4 py-2.5 rounded-lg border outline-none text-xs bg-bg text-text transition-all font-medium ${
+                          errors.name ? "border-statusErr" : "border-border focus:border-accent"
                         }`}
                       />
                     </div>
                     {errors.name && (
-                      <p className="text-[11px] text-rose-500 font-semibold flex items-center gap-1 mt-1">
+                      <p className="text-[11px] text-statusErr font-semibold flex items-center gap-1 mt-1">
                         <AlertCircle size={12} /> {errors.name}
                       </p>
                     )}
@@ -216,13 +203,13 @@ export default function AuthPage({ go, setUser }) {
                       if (errors.email) setErrors((prev) => ({ ...prev, email: null }));
                     }}
                     placeholder="founder@startup.com"
-                    className={`w-full pl-10 pr-4 py-2.5 rounded-xl border outline-none text-xs bg-bg text-text transition-all font-medium ${
-                      errors.email ? "border-rose-500" : "border-border focus:border-cyan-400"
+                    className={`w-full pl-10 pr-4 py-2.5 rounded-lg border outline-none text-xs bg-bg text-text transition-all font-medium ${
+                      errors.email ? "border-statusErr" : "border-border focus:border-accent"
                     }`}
                   />
                 </div>
                 {errors.email && (
-                  <p className="text-[11px] text-rose-500 font-semibold flex items-center gap-1 mt-1">
+                  <p className="text-[11px] text-statusErr font-semibold flex items-center gap-1 mt-1">
                     <AlertCircle size={12} /> {errors.email}
                   </p>
                 )}
@@ -236,7 +223,7 @@ export default function AuthPage({ go, setUser }) {
                     <button
                       type="button"
                       onClick={() => go("questions")}
-                      className="text-[11px] text-cyan-400 font-bold hover:underline border-none bg-transparent cursor-pointer"
+                      className="text-[11px] text-accentText font-bold hover:underline border-none bg-transparent cursor-pointer"
                     >
                       Forgot?
                     </button>
@@ -252,8 +239,8 @@ export default function AuthPage({ go, setUser }) {
                       if (errors.password) setErrors((prev) => ({ ...prev, password: null }));
                     }}
                     placeholder="••••••••"
-                    className={`w-full pl-10 pr-10 py-2.5 rounded-xl border outline-none text-xs bg-bg text-text transition-all font-medium ${
-                      errors.password ? "border-rose-500" : "border-border focus:border-cyan-400"
+                    className={`w-full pl-10 pr-10 py-2.5 rounded-lg border outline-none text-xs bg-bg text-text transition-all font-medium ${
+                      errors.password ? "border-statusErr" : "border-border focus:border-accent"
                     }`}
                   />
                   <button
@@ -265,7 +252,7 @@ export default function AuthPage({ go, setUser }) {
                   </button>
                 </div>
                 {errors.password && (
-                  <p className="text-[11px] text-rose-500 font-semibold flex items-center gap-1 mt-1">
+                  <p className="text-[11px] text-statusErr font-semibold flex items-center gap-1 mt-1">
                     <AlertCircle size={12} /> {errors.password}
                   </p>
                 )}
@@ -275,7 +262,7 @@ export default function AuthPage({ go, setUser }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 rounded-xl font-bold text-white text-xs transition-all cursor-pointer shadow-cyber-cyan bg-gradient-to-r from-cyan-500 via-indigo-600 to-purple-600 border-none outline-none flex items-center justify-center gap-2 disabled:opacity-60 mt-2 focus-visible:ring-2 focus-visible:ring-cyan-400 hover:scale-[1.01]"
+                className="w-full py-3 rounded-lg font-bold text-accentInk text-xs transition-all cursor-pointer btn-sheen bg-accent hover:bg-accentStrong border-none outline-none flex items-center justify-center gap-2 disabled:opacity-60 mt-2 focus-visible:ring-2 focus-visible:ring-accent"
               >
                 {submitting ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -289,13 +276,13 @@ export default function AuthPage({ go, setUser }) {
 
             <div className="text-center pt-1 border-t border-border">
               <p className="text-xs text-textMuted">
-                {isSignUp ? "Already have an account?" : "New to Swarm OS?"}{" "}
+                {isSignUp ? "Already have an account?" : "New to StartupBuilder?"}{" "}
                 <button
                   onClick={() => {
                     setIsSignUp(!isSignUp);
                     setErrors({});
                   }}
-                  className="text-cyan-400 font-bold hover:underline border-none bg-transparent cursor-pointer"
+                  className="text-accentText font-bold hover:underline border-none bg-transparent cursor-pointer"
                 >
                   {isSignUp ? "Sign In" : "Create Account"}
                 </button>

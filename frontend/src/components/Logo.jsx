@@ -1,26 +1,86 @@
 import React from "react";
-import { Sparkles } from "lucide-react";
 
 export default function Logo({ size = "normal" }) {
+  const compact = size === "compact";
+
   return (
-    <div className="flex items-center gap-3 select-none group">
-      {/* Glowing Emblem Box */}
-      <div className="relative flex items-center justify-center rounded-2xl bg-gradient-to-br from-primary via-indigo-500 to-accent p-0.5 shadow-md shadow-primary/20 transition-all duration-300 group-hover:scale-105 group-hover:shadow-lg group-hover:shadow-primary/30">
-        <div className="w-8 h-8 md:w-9 md:h-9 bg-surface rounded-[14px] flex items-center justify-center transition-colors">
-          <Sparkles size={18} className="text-primary animate-pulse" />
-        </div>
+    <div className="inline-flex items-center gap-3 select-none group">
+      <div
+        className={`relative flex items-center justify-center rounded-lg border border-borderContrast bg-surface transition-colors duration-200 group-hover:border-accent ${
+          compact ? "w-8 h-8" : "w-9 h-9"
+        }`}
+      >
+        <svg
+          viewBox="0 0 28 28"
+          className={compact ? "w-4.5 h-4.5" : "w-5 h-5"}
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle
+            cx="14"
+            cy="14"
+            r="9.5"
+            stroke="var(--border-contrast)"
+            strokeWidth="1.2"
+          />
+          <circle
+            cx="14"
+            cy="14"
+            r="4.5"
+            stroke="var(--accent)"
+            strokeWidth="1.4"
+          />
+          <circle cx="14" cy="14" r="1.75" fill="var(--accent)" />
+          <line
+            x1="14"
+            y1="2"
+            x2="14"
+            y2="6.5"
+            stroke="var(--text)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+          <line
+            x1="14"
+            y1="21.5"
+            x2="14"
+            y2="26"
+            stroke="var(--text)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+          <line
+            x1="2"
+            y1="14"
+            x2="6.5"
+            y2="14"
+            stroke="var(--text)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+          <line
+            x1="21.5"
+            y1="14"
+            x2="26"
+            y2="14"
+            stroke="var(--text)"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
 
-      {/* Brand Text */}
-      <div className="flex flex-col text-left">
-        <div className="flex items-center gap-1.5">
-          <span className="font-display font-black tracking-tight text-lg md:text-xl text-text">
-            Startup<span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">Builder</span>
-          </span>
-          <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-primarySoft text-primary border border-primary/20">
-            AI OS
-          </span>
-        </div>
+      <div className="flex items-baseline gap-2 text-left">
+        <span
+          className={`font-display tracking-tight text-text leading-none ${
+            compact ? "text-xl" : "text-2xl"
+          }`}
+        >
+          Startup<span className="italic text-accentText">Builder</span>
+        </span>
+        <span className="font-mono text-micro font-medium uppercase tracking-widest text-textMuted border-l border-border pl-2 hidden sm:inline">
+          Studio
+        </span>
       </div>
     </div>
   );

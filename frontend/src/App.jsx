@@ -7,11 +7,10 @@ import {
   useNavigate,
   useLocation,
 } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, MotionConfig } from "framer-motion";
 import { ThemeProvider } from "./context/ThemeContext";
 import AmbientBackground from "./components/AmbientBackground";
 import Nav from "./components/Nav";
-import RoboGuide from "./components/RoboGuide";
 import PageTransition from "./components/motion/PageTransition";
 import LandingPage from "./pages/LandingPage";
 import AuthPage from "./pages/AuthPage";
@@ -27,7 +26,8 @@ const KEY_TO_PATH = {
   landing: "/",
   auth: "/auth",
   questions: "/idea",
-  results: "/results",
+  select: "/idea/select",
+  results: "/dashboard",
   dashboard: "/dashboard",
   history: "/history",
   settings: "/settings",
@@ -76,17 +76,23 @@ function AppContent() {
   }, [customAgents]);
 
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
   }, [location.pathname]);
 
   // All authenticated pages use WorkspaceLayout with unified sidebar
-  const isWorkspacePage = ["results", "dashboard", "settings", "profile", "history", "questions"].includes(currentKey);
+  const isWorkspacePage = ["results", "dashboard", "settings", "profile", "history", "questions", "select"].includes(currentKey);
 
   return (
-    <div className="min-h-screen text-text transition-colors duration-500">
+    <div className="min-h-screen text-text transition-colors duration-300">
+      <a
+        href="#main-content"
+        className="visually-hidden fixed top-3 left-3 z-50 px-4 py-2 rounded-lg bg-accent text-accentInk text-xs font-semibold shadow-studio-md"
+      >
+        Skip to content
+      </a>
       <AmbientBackground />
       {!isWorkspacePage && <Nav go={go} current={currentKey} user={user} setUser={setUser} />}
-      <main className="relative z-10">
+      <main id="main-content" tabIndex={-1} className="relative z-10 outline-none">
         <AnimatePresence mode="wait" initial={false}>
           <Routes location={location} key={location.pathname}>
             <Route
@@ -121,18 +127,15 @@ function AppContent() {
             />
             <Route
               path="/idea/select"
-              element={<Navigate to="/results" replace />}
-            />
-            <Route
-              path="/results"
               element={
                 <RequireAuth user={user}>
                   <PageTransition>
-                    <DashboardPage go={go} user={user} setUser={setUser} customAgents={customAgents} setCustomAgents={setCustomAgents} />
+                    <AgentSelectionPage go={go} user={user} setUser={setUser} />
                   </PageTransition>
                 </RequireAuth>
               }
             />
+            <Route path="/results" element={<Navigate to="/dashboard" replace />} />
             <Route
               path="/dashboard"
               element={
@@ -178,8 +181,6 @@ function AppContent() {
         </AnimatePresence>
       </main>
 
-      {/* Floating 3D AI Robo Companion Assistant */}
-      <RoboGuide go={go} current={currentKey} />
     </div>
   );
 }
@@ -187,9 +188,11 @@ function AppContent() {
 export default function App() {
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <AppContent />
-      </BrowserRouter>
+      <MotionConfig reducedMotion="user">
+        <BrowserRouter>
+          <AppContent />
+        </BrowserRouter>
+      </MotionConfig>
     </ThemeProvider>
   );
 }

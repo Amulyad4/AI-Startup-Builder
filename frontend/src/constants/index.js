@@ -3,7 +3,7 @@ import { AGENT_META, getAgentColor } from "./agents";
 export { AGENT_META, getAgentColor };
 
 export const AGENTS = Object.keys(AGENT_META)
-  .filter(key => key !== "supervisor")
+  .filter((key) => key !== "supervisor")
   .map((key) => {
     const meta = AGENT_META[key];
     return {
@@ -17,9 +17,7 @@ export const AGENTS = Object.keys(AGENT_META)
       rgb: meta.rgb,
       desc: meta.desc,
       avatarType: meta.avatarType,
-      emoji: meta.emoji,
       category: meta.category,
       catchphrase: meta.catchphrase,
     };
   });
-
