@@ -1,23 +1,29 @@
 from app.graph.state import StartupState
-from app.llm.gemini import get_llm
 from app.schemas.startup import MarketingOutput
-from langchain_core.prompts import ChatPromptTemplate
+from app.agents.context import format_idea_brief, serialize_state_value, run_structured_agent
+
+SYSTEM_PROMPT = """You are a Startup Chief Marketing Officer (CMO) specializing in capital-efficient go-to-market execution.
+Create a practical marketing and distribution playbook tailored to the buyer persona, pricing, and CAC constraints.
+
+Output rules:
+- branding: Distinct positioning statement and core value proposition hook that separates this from competitors.
+- marketing_channels: 4-5 concrete, prioritized acquisition channels where this exact persona already spends time.
+- launch_plan: Phased 90-day launch sequence (design partners -> closed beta -> public launch).
+- customer_acquisition: Specific repeatable tactics to acquire the first 100 paying customers within the target CAC.
+- growth_strategy: Compounding retention, referral, or product-led growth loop for Year 1-3 scale."""
+
 
 def marketing_strategy_node(state: StartupState) -> StartupState:
-    llm = get_llm()
-    structured_llm = llm.with_structured_output(MarketingOutput)
-    
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are an expert Startup Chief Marketing Officer (CMO). Develop a comprehensive marketing strategy including branding, key channels, launch plan, customer acquisition, and long-term growth strategy."),
-        ("user", "Startup Idea: {startup_idea}\n\nPersona: {persona}\n\nBusiness Model: {business_model}")
-    ])
-    
-    chain = prompt | structured_llm
-    
-    response = chain.invoke({
-        "startup_idea": state["startup_idea"],
-        "persona": state.get("persona", ""),
-        "business_model": state.get("business_model", "")
-    })
-    
+    response = run_structured_agent(
+        MarketingOutput,
+        SYSTEM_PROMPT,
+        "{idea_brief}\n\nCompetitors:\n{competitors}\n\nCustomer Persona:\n{persona}\n\nBusiness Model:\n{business_model}\n\nFinancial Targets:\n{financial}",
+        {
+            "idea_brief": format_idea_brief(state),
+            "competitors": serialize_state_value(state.get("competitors")),
+            "persona": serialize_state_value(state.get("persona")),
+            "business_model": serialize_state_value(state.get("business_model")),
+            "financial": serialize_state_value(state.get("financial")),
+        },
+    )
     return {"marketing": response}

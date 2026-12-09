@@ -1,23 +1,28 @@
 from app.graph.state import StartupState
-from app.llm.gemini import get_llm
 from app.schemas.startup import BusinessModelOutput
-from langchain_core.prompts import ChatPromptTemplate
+from app.agents.context import format_idea_brief, serialize_state_value, run_structured_agent
+
+SYSTEM_PROMPT = """You are a Startup Business Model Strategist.
+Design a commercially viable monetization and distribution model aligned with the buyer persona and competitor pricing gaps.
+
+Output rules:
+- revenue_model: Clear monetization mechanism (e.g. tiered SaaS + usage fee, marketplace take-rate, subscription).
+- pricing: Specific tiers with concrete USD numbers anchored against competitor pricing.
+- channels: 3-5 realistic distribution channels to reach the target persona.
+- key_resources: 3-5 core technical, data, or partnership assets required to deliver value.
+- cost_structure: Clear breakdown of fixed and variable cost drivers (cloud/AI inference, APIs, support, acquisition)."""
+
 
 def business_model_node(state: StartupState) -> StartupState:
-    llm = get_llm()
-    structured_llm = llm.with_structured_output(BusinessModelOutput)
-    
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are an expert Startup Business Strategist. Based on the previous analyses, define a solid business model for the startup. Provide the revenue model, pricing strategy, distribution channels, key resources, and cost structure."),
-        ("user", "Startup Idea: {startup_idea}\n\nValidation: {validation}\n\nMarket: {market}")
-    ])
-    
-    chain = prompt | structured_llm
-    
-    response = chain.invoke({
-        "startup_idea": state["startup_idea"],
-        "validation": state.get("validation", ""),
-        "market": state.get("market", "")
-    })
-    
+    response = run_structured_agent(
+        BusinessModelOutput,
+        SYSTEM_PROMPT,
+        "{idea_brief}\n\nMarket:\n{market}\n\nCompetitors:\n{competitors}\n\nCustomer Persona:\n{persona}",
+        {
+            "idea_brief": format_idea_brief(state),
+            "market": serialize_state_value(state.get("market")),
+            "competitors": serialize_state_value(state.get("competitors")),
+            "persona": serialize_state_value(state.get("persona")),
+        },
+    )
     return {"business_model": response}

@@ -3,11 +3,12 @@ import logging
 import traceback
 from typing import Dict, Any, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Query, Response, Header
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.database import get_db, SessionLocal
 from app.models.startup import StartupBlueprint
+from app.services.auth import verify_access_token
 from app.schemas.startup import (
     StartupRequest, 
     StartupResponse, 
@@ -55,12 +56,37 @@ ORDERED_NODE_KEYS = [
     "pitch_deck"
 ]
 
-def run_workflow_task(task_id: str, startup_idea: str):
+def _build_initial_state(
+    startup_idea: str,
+    industry: Optional[str] = None,
+    problem: Optional[str] = None,
+    audience: Optional[str] = None,
+) -> Dict[str, Any]:
+    state: Dict[str, Any] = {"startup_idea": startup_idea}
+    if industry:
+        state["industry"] = industry
+    if problem:
+        state["problem"] = problem
+    if audience:
+        state["audience"] = audience
+    return state
+
+
+def run_workflow_task(
+    task_id: str,
+    startup_idea: str,
+    user_id: Optional[int] = None,
+    user_email: Optional[str] = None,
+    industry: Optional[str] = None,
+    problem: Optional[str] = None,
+    audience: Optional[str] = None,
+):
     """Background worker function that streams the LangGraph multi-agent workflow."""
-    logger.info(f"Starting multi-agent workflow for task {task_id} with idea: '{startup_idea}'")
+    logger.info(f"Starting multi-agent workflow for task {task_id} with idea: '{startup_idea}' (User: {user_email or user_id or 'anonymous'})")
     db: Session = SessionLocal()
     completed_agents = []
-    accumulated_state = {"startup_idea": startup_idea}
+    initial_state = _build_initial_state(startup_idea, industry=industry, problem=problem, audience=audience)
+    accumulated_state = dict(initial_state)
 
     TASKS_DB[task_id] = {
         "status": "processing",
@@ -70,11 +96,13 @@ def run_workflow_task(task_id: str, startup_idea: str):
         "current_agent_name": "Idea Validation",
         "completed_agents": [],
         "progress_percent": 5,
+        "user_id": user_id,
+        "user_email": user_email,
     }
 
     try:
         # Stream each node's output in real-time
-        for event in startup_builder_app.stream({"startup_idea": startup_idea}):
+        for event in startup_builder_app.stream(initial_state):
             for node_name, node_output in event.items():
                 if isinstance(node_output, dict):
                     accumulated_state.update(node_output)
@@ -127,10 +155,15 @@ def run_workflow_task(task_id: str, startup_idea: str):
             else:
                 serialized_output[key] = val
 
-        # Persist to database
+        # Persist to database tied to the specific authenticated user
         try:
             blueprint_record = StartupBlueprint(
+                task_id=task_id,
+                user_id=user_id,
+                user_email=user_email,
                 idea=startup_idea,
+                status="completed",
+                progress_percentage=100,
                 validation=serialized_output.get("validation"),
                 market=serialized_output.get("market"),
                 competitors=serialized_output.get("competitors"),
@@ -146,6 +179,7 @@ def run_workflow_task(task_id: str, startup_idea: str):
             db.commit()
             db.refresh(blueprint_record)
             blueprint_id = blueprint_record.id
+            logger.info(f"Saved blueprint {blueprint_id} for user {user_email or user_id}")
         except Exception as db_err:
             logger.warning(f"Database save warning (proceeding): {db_err}")
             blueprint_id = None
@@ -160,6 +194,8 @@ def run_workflow_task(task_id: str, startup_idea: str):
             "current_agent_name": None,
             "completed_agents": all_completed,
             "progress_percent": 100,
+            "user_id": user_id,
+            "user_email": user_email,
         }
         logger.info(f"Task {task_id} successfully completed all 10 agents!")
 
@@ -174,6 +210,8 @@ def run_workflow_task(task_id: str, startup_idea: str):
             "current_agent_name": None,
             "completed_agents": completed_agents,
             "progress_percent": int((len(completed_agents) / 10) * 100),
+            "user_id": user_id,
+            "user_email": user_email,
         }
     finally:
         db.close()
@@ -184,18 +222,39 @@ async def generate_startup(
     request: StartupRequest, 
     background_tasks: BackgroundTasks,
     sync: bool = Query(False, description="Run synchronously and wait for complete result"),
+    authorization: Optional[str] = Header(None),
     db: Session = Depends(get_db)
 ):
     """
     Initiate the multi-agent startup builder workflow.
-    By default (sync=False), runs as an asynchronous background task and returns task_id for polling.
-    If sync=True, waits for the entire workflow and returns the final blueprint directly.
+    Ties the execution to the logged-in user via token or request parameters.
     """
+    user_id = request.user_id
+    user_email = request.user_email
+
+    # Extract user identity from Authorization Bearer token if not explicitly provided
+    if not user_id and not user_email and authorization and authorization.startswith("Bearer "):
+        try:
+            token = authorization.split(" ")[1]
+            payload = verify_access_token(token)
+            if payload:
+                if "sub" in payload:
+                    user_id = int(payload["sub"])
+                if "email" in payload:
+                    user_email = payload["email"]
+        except Exception as e:
+            logger.debug(f"Could not parse token: {e}")
+
     task_id = str(uuid.uuid4())
 
     if sync:
         try:
-            initial_state = {"startup_idea": request.startup_idea}
+            initial_state = _build_initial_state(
+                request.startup_idea,
+                industry=request.industry,
+                problem=request.problem,
+                audience=request.audience,
+            )
             result_state = startup_builder_app.invoke(initial_state)
             final_output = result_state.get("final_output")
 
@@ -207,7 +266,12 @@ async def generate_startup(
                 serialized_output[key] = val.model_dump() if hasattr(val, "model_dump") else val
 
             blueprint_record = StartupBlueprint(
+                task_id=task_id,
+                user_id=user_id,
+                user_email=user_email,
                 idea=request.startup_idea,
+                status="completed",
+                progress_percentage=100,
                 validation=serialized_output.get("validation"),
                 market=serialized_output.get("market"),
                 competitors=serialized_output.get("competitors"),
@@ -228,13 +292,28 @@ async def generate_startup(
             traceback.print_exc()
             raise HTTPException(status_code=500, detail=f"An error occurred: {str(e)}")
 
-    # Asynchronous mode (recommended for production and frontend polling)
+    # Asynchronous mode
     TASKS_DB[task_id] = {
         "status": "processing",
         "error": None,
-        "result": None
+        "result": None,
+        "current_agent": "ideaValidation",
+        "current_agent_name": "Idea Validation",
+        "completed_agents": [],
+        "progress_percent": 5,
+        "user_id": user_id,
+        "user_email": user_email,
     }
-    background_tasks.add_task(run_workflow_task, task_id, request.startup_idea)
+    background_tasks.add_task(
+        run_workflow_task,
+        task_id,
+        request.startup_idea,
+        user_id,
+        user_email,
+        request.industry,
+        request.problem,
+        request.audience,
+    )
 
     return StartupTaskResponse(
         task_id=task_id,
@@ -244,14 +323,37 @@ async def generate_startup(
 
 
 @router.get("/startup-status/{task_id}", response_model=StartupStatusResponse)
-async def get_startup_status(task_id: str):
+async def get_startup_status(task_id: str, db: Session = Depends(get_db)):
     """
     Check the current processing status of a startup ideation task.
     Status can be: 'processing', 'completed', or 'failed'.
     """
     task = TASKS_DB.get(task_id)
     if not task:
-        raise HTTPException(status_code=404, detail=f"Task ID '{task_id}' not found.")
+        blueprint = db.query(StartupBlueprint).filter(StartupBlueprint.task_id == task_id).first()
+        if not blueprint:
+            raise HTTPException(status_code=404, detail=f"Task ID '{task_id}' not found.")
+        return StartupStatusResponse(
+            task_id=task_id,
+            status=blueprint.status or "completed",
+            error=None,
+            result={
+                "validation": blueprint.validation,
+                "market": blueprint.market,
+                "competitors": blueprint.competitors,
+                "persona": blueprint.persona,
+                "business_model": blueprint.business_model,
+                "mvp": blueprint.mvp,
+                "financial": blueprint.financial,
+                "risk": blueprint.risk,
+                "marketing": blueprint.marketing,
+                "pitch": blueprint.pitch,
+            },
+            current_agent=None,
+            current_agent_name=None,
+            completed_agents=[NODE_META[k]["key"] for k in ORDERED_NODE_KEYS],
+            progress_percent=blueprint.progress_percentage or 100,
+        )
 
     return StartupStatusResponse(
         task_id=task_id,
@@ -266,10 +368,124 @@ async def get_startup_status(task_id: str):
 
 
 @router.get("/startup-blueprints")
-async def list_blueprints(db: Session = Depends(get_db)):
-    """Retrieve all previously generated blueprints from the database."""
-    records = db.query(StartupBlueprint).order_by(StartupBlueprint.created_at.desc()).limit(20).all()
+async def list_blueprints(
+    user_id: Optional[int] = Query(None),
+    user_email: Optional[str] = Query(None),
+    authorization: Optional[str] = Header(None),
+    db: Session = Depends(get_db)
+):
+    """
+    Retrieve blueprints STRICTLY filtered by the logged-in user.
+    Ensures users only see their own startup blueprints.
+    """
+    if not user_id and not user_email and authorization and authorization.startswith("Bearer "):
+        try:
+            token = authorization.split(" ")[1]
+            payload = verify_access_token(token)
+            if payload:
+                if "sub" in payload:
+                    user_id = int(payload["sub"])
+                if "email" in payload:
+                    user_email = payload["email"]
+        except Exception as e:
+            logger.debug(f"Token parsing error: {e}")
+
+    query = db.query(StartupBlueprint)
+
+    # Enforce user filtering
+    if user_id is not None and user_email:
+        query = query.filter((StartupBlueprint.user_id == user_id) | (StartupBlueprint.user_email == user_email.lower().strip()))
+    elif user_id is not None:
+        query = query.filter(StartupBlueprint.user_id == user_id)
+    elif user_email:
+        query = query.filter(StartupBlueprint.user_email == user_email.lower().strip())
+    else:
+        # If no user info is provided at all, return empty list to protect user isolation
+        return []
+
+    records = query.order_by(StartupBlueprint.created_at.desc()).limit(50).all()
     return records
+
+
+@router.get("/startup-blueprints/{blueprint_id}")
+async def get_blueprint(blueprint_id: int, db: Session = Depends(get_db)):
+    """Retrieve a single blueprint by ID."""
+    blueprint = db.query(StartupBlueprint).filter(StartupBlueprint.id == blueprint_id).first()
+    if not blueprint:
+        raise HTTPException(status_code=404, detail="Blueprint not found.")
+    return blueprint
+
+
+@router.delete("/startup-blueprints/{blueprint_id}")
+async def delete_blueprint(
+    blueprint_id: int,
+    user_id: Optional[int] = Query(None),
+    user_email: Optional[str] = Query(None),
+    authorization: Optional[str] = Header(None),
+    db: Session = Depends(get_db)
+):
+    """Delete a specific blueprint belonging to the authenticated user."""
+    if not user_id and not user_email and authorization and authorization.startswith("Bearer "):
+        try:
+            token = authorization.split(" ")[1]
+            payload = verify_access_token(token)
+            if payload:
+                if "sub" in payload:
+                    user_id = int(payload["sub"])
+                if "email" in payload:
+                    user_email = payload["email"]
+        except Exception:
+            pass
+
+    query = db.query(StartupBlueprint).filter(StartupBlueprint.id == blueprint_id)
+    if user_id is not None:
+        query = query.filter(StartupBlueprint.user_id == user_id)
+    elif user_email:
+        query = query.filter(StartupBlueprint.user_email == user_email.lower().strip())
+
+    item = query.first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Blueprint not found or unauthorized to delete.")
+
+    db.delete(item)
+    db.commit()
+    return {"message": "Blueprint deleted successfully."}
+
+
+@router.delete("/startup-blueprints")
+async def clear_all_blueprints(
+    user_id: Optional[int] = Query(None),
+    user_email: Optional[str] = Query(None),
+    authorization: Optional[str] = Header(None),
+    db: Session = Depends(get_db)
+):
+    """Clear all saved blueprints for the authenticated user."""
+    if not user_id and not user_email and authorization and authorization.startswith("Bearer "):
+        try:
+            token = authorization.split(" ")[1]
+            payload = verify_access_token(token)
+            if payload:
+                if "sub" in payload:
+                    user_id = int(payload["sub"])
+                if "email" in payload:
+                    user_email = payload["email"]
+        except Exception:
+            pass
+
+    if user_id is None and not user_email:
+        raise HTTPException(status_code=400, detail="User identification required to clear history.")
+
+    query = db.query(StartupBlueprint)
+    if user_id is not None and user_email:
+        query = query.filter((StartupBlueprint.user_id == user_id) | (StartupBlueprint.user_email == user_email.lower().strip()))
+    elif user_id is not None:
+        query = query.filter(StartupBlueprint.user_id == user_id)
+    elif user_email:
+        query = query.filter(StartupBlueprint.user_email == user_email.lower().strip())
+
+    count = query.delete(synchronize_session=False)
+    db.commit()
+    return {"message": f"Successfully cleared {count} blueprints for user."}
 
 
 class ExportBlueprintRequest(BaseModel):

@@ -1,19 +1,25 @@
 from app.graph.state import StartupState
-from app.llm.gemini import get_llm
 from app.schemas.startup import IdeaValidationOutput
-from langchain_core.prompts import ChatPromptTemplate
+from app.agents.context import format_idea_brief, run_structured_agent
+
+SYSTEM_PROMPT = """You are a senior Venture Capital Partner and Startup Idea Validator.
+Critically evaluate the startup concept below with realistic rigor—do not inflate scores or use generic buzzwords.
+
+Output rules:
+- problem: State the concrete user/business pain point and why existing workflows fail.
+- solution: Explain the specific product mechanism and core AI/technical advantage.
+- feasibility_score: Integer 0-100 reflecting real technical, distribution, and regulatory difficulty.
+- innovation_score: Integer 0-100 reflecting genuine differentiation vs. existing alternatives.
+- strengths: 3-5 specific advantages grounded in this exact idea.
+- weaknesses: 3-5 honest risks, adoption frictions, or cold-start hurdles.
+- suggestions: 3-5 concrete, actionable steps to de-risk and sharpen the wedge."""
+
 
 def idea_validation_node(state: StartupState) -> StartupState:
-    llm = get_llm()
-    structured_llm = llm.with_structured_output(IdeaValidationOutput)
-    
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", "You are an expert AI Startup Idea Validator. Analyze the given startup idea and provide a structured validation report including problem, solution, feasibility score (0-100), innovation score (0-100), strengths, weaknesses, and suggestions."),
-        ("user", "Startup Idea: {startup_idea}")
-    ])
-    
-    chain = prompt | structured_llm
-    
-    response = chain.invoke({"startup_idea": state["startup_idea"]})
-    
+    response = run_structured_agent(
+        IdeaValidationOutput,
+        SYSTEM_PROMPT,
+        "{idea_brief}",
+        {"idea_brief": format_idea_brief(state)},
+    )
     return {"validation": response}
