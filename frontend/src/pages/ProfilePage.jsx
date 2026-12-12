@@ -1,36 +1,52 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { 
   User, Mail, FileText, Settings, LogOut, ChevronRight, Cpu, Clock, Award, Activity, Database
 } from "lucide-react";
-import { useTheme } from "../context/ThemeContext";
 import WorkspaceLayout from "../components/WorkspaceLayout";
+import {
+  fetchUserBlueprints,
+  getUserStorageKey,
+  mapBlueprintRecordToHistoryItem,
+} from "../services/api";
 
 export default function ProfilePage({ go, user, setUser }) {
-  const { dark } = useTheme();
+  const histKey = getUserStorageKey("startup_history", user);
+  const [recentActivities, setRecentActivities] = useState([]);
 
-  // Load real history
-  const recentActivities = React.useMemo(() => {
-    const saved = localStorage.getItem("startup_history");
-    if (saved) {
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      const records = await fetchUserBlueprints(user);
+      if (!active) return;
+      if (records.length > 0) {
+        setRecentActivities(records.map(mapBlueprintRecordToHistoryItem));
+        return;
+      }
       try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (e) {}
-    }
-    return [];
-  }, []);
+        const saved = localStorage.getItem(histKey);
+        const parsed = saved ? JSON.parse(saved) : [];
+        setRecentActivities(Array.isArray(parsed) ? parsed : []);
+      } catch {
+        setRecentActivities([]);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, [user, histKey]);
 
   const totalRuns = recentActivities.reduce((acc, a) => acc + (a.agentsRunCount || 10), 0);
   const timeSaved = (recentActivities.length * 3.5).toFixed(1);
 
-  const avgFeasibility = React.useMemo(() => {
+  const avgFeasibility = useMemo(() => {
     if (recentActivities.length === 0) return "N/A";
     const scores = recentActivities
       .map(a => parseFloat(a.feasibility))
       .filter(n => !isNaN(n));
     if (scores.length === 0) return "N/A";
     const sum = scores.reduce((a, b) => a + b, 0);
-    return (sum / scores.length).toFixed(1) + " / 10";
+    return `${Math.round(sum / scores.length)} / 100`;
   }, [recentActivities]);
 
   return (
@@ -154,6 +170,18 @@ export default function ProfilePage({ go, user, setUser }) {
                           localStorage.setItem("startup_intake", JSON.stringify(act.intakeData));
                           if (act.intakeData.idea) localStorage.setItem("startup_idea", act.intakeData.idea);
                         }
+                        if (act.rawBlueprint) {
+                          localStorage.setItem(
+                            "startup_loaded_blueprint",
+                            JSON.stringify({
+                              intakeData: act.intakeData,
+                              rawBlueprint: act.rawBlueprint,
+                              createdAt: act.createdAt,
+                            })
+                          );
+                        } else {
+                          localStorage.removeItem("startup_loaded_blueprint");
+                        }
                         go("results");
                       }}
                       className="p-4 rounded-lg bg-surfaceAlt border border-border hover:border-borderContrast transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group"
@@ -193,9 +221,9 @@ export default function ProfilePage({ go, user, setUser }) {
                 <div className="p-3 rounded-lg bg-surfaceAlt border border-border space-y-1">
                   <div className="flex justify-between items-center">
                     <span className="text-textMuted text-[11px]">STORAGE</span>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-statusOkSoft text-statusOk border border-statusOk/30">Browser</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-statusOkSoft text-statusOk border border-statusOk/30">Supabase</span>
                   </div>
-                  <p className="font-bold text-text text-[11px]">Saved in this browser (local storage)</p>
+                  <p className="font-bold text-text text-[11px]">Per-user cloud history synced</p>
                 </div>
 
                 <div className="p-3 rounded-lg bg-surfaceAlt border border-border space-y-1">

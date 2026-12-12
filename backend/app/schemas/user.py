@@ -11,10 +11,11 @@ class UserLogin(BaseModel):
     password: str = Field(..., description="User password")
 
 class OAuthLogin(BaseModel):
-    email: EmailStr = Field(..., description="OAuth user email address")
+    email: Optional[EmailStr] = Field(None, description="OAuth user email address")
     full_name: Optional[str] = Field(None, description="OAuth full name")
     provider: str = Field(default="google", description="OAuth provider name (google, github)")
     avatar_url: Optional[str] = Field(None, description="Profile picture URL")
+    supabase_access_token: Optional[str] = Field(None, description="Optional Supabase Auth JWT for server-side verification")
 
 class UserResponse(BaseModel):
     id: int

@@ -4,7 +4,13 @@ import hmac
 import base64
 import json
 import time
+from pathlib import Path
 from typing import Dict, Any, Optional
+from dotenv import load_dotenv
+
+ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
+if ENV_PATH.exists():
+    load_dotenv(dotenv_path=ENV_PATH, override=False)
 
 SECRET_KEY = os.getenv("JWT_SECRET_KEY", "super-secret-ai-startup-builder-jwt-key-2026")
 

@@ -1,23 +1,56 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { 
-  History, Calendar, ArrowRight, Trash2
+  History, Calendar, ArrowRight, RefreshCw
 } from "lucide-react";
-import { useTheme } from "../context/ThemeContext";
 import WorkspaceLayout from "../components/WorkspaceLayout";
+import {
+  clearAllUserBlueprints,
+  deleteUserBlueprint,
+  fetchUserBlueprints,
+  getUserStorageKey,
+  mapBlueprintRecordToHistoryItem,
+} from "../services/api";
 
 export default function HistoryPage({ go, user, setUser }) {
-  const { dark } = useTheme();
+  const histKey = getUserStorageKey("startup_history", user);
+  const [loading, setLoading] = useState(true);
+  const [historyList, setHistoryList] = useState([]);
 
-  const [historyList, setHistoryList] = React.useState(() => {
-    const saved = localStorage.getItem("startup_history");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (e) {}
-    }
-    return [];
-  });
+  useEffect(() => {
+    let active = true;
+    const loadHistory = async () => {
+      setLoading(true);
+      const records = await fetchUserBlueprints(user);
+      if (!active) return;
+
+      if (records.length > 0) {
+        const mapped = records.map(mapBlueprintRecordToHistoryItem);
+        setHistoryList(mapped);
+        try {
+          localStorage.setItem(
+            histKey,
+            JSON.stringify(mapped.map(({ rawBlueprint, ...summary }) => summary))
+          );
+        } catch {
+          // ignore quota errors
+        }
+      } else {
+        try {
+          const saved = localStorage.getItem(histKey);
+          const parsed = saved ? JSON.parse(saved) : [];
+          setHistoryList(Array.isArray(parsed) ? parsed : []);
+        } catch {
+          setHistoryList([]);
+        }
+      }
+      setLoading(false);
+    };
+
+    loadHistory();
+    return () => {
+      active = false;
+    };
+  }, [user, histKey]);
 
   const handleReopenThread = (item) => {
     if (item?.intakeData) {
@@ -26,19 +59,46 @@ export default function HistoryPage({ go, user, setUser }) {
         localStorage.setItem("startup_idea", item.intakeData.idea);
       }
     }
+    if (item?.rawBlueprint) {
+      localStorage.setItem(
+        "startup_loaded_blueprint",
+        JSON.stringify({
+          intakeData: item.intakeData,
+          rawBlueprint: item.rawBlueprint,
+          createdAt: item.createdAt,
+        })
+      );
+    } else {
+      localStorage.removeItem("startup_loaded_blueprint");
+    }
     go("results");
   };
 
-  const handleDeleteItem = (id) => {
-    const updated = historyList.filter(item => item.id !== id);
+  const handleDeleteItem = async (item) => {
+    if (item?.dbId) {
+      try {
+        await deleteUserBlueprint(item.dbId, user);
+      } catch {
+        // still remove locally if backend item was already deleted
+      }
+    }
+    const updated = historyList.filter((entry) => entry.id !== item.id);
     setHistoryList(updated);
-    localStorage.setItem("startup_history", JSON.stringify(updated));
+    localStorage.setItem(
+      histKey,
+      JSON.stringify(updated.map(({ rawBlueprint, ...summary }) => summary))
+    );
   };
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     if (window.confirm("Are you sure you want to clear all blueprint history?")) {
+      try {
+        await clearAllUserBlueprints(user);
+      } catch {
+        // ignore if no DB rows existed
+      }
       setHistoryList([]);
-      localStorage.removeItem("startup_history");
+      localStorage.removeItem(histKey);
     }
   };
 
@@ -72,7 +132,12 @@ export default function HistoryPage({ go, user, setUser }) {
           )}
         </div>
 
-        {historyList.length === 0 ? (
+        {loading ? (
+          <div className="bento-card p-12 rounded-lg border border-border bg-surface text-center space-y-3 shadow-sm">
+            <RefreshCw size={24} className="animate-spin text-accentText mx-auto" />
+            <p className="text-xs text-textMuted font-mono">Loading your saved blueprints from Supabase...</p>
+          </div>
+        ) : historyList.length === 0 ? (
           <div className="bento-card p-12 rounded-lg border border-border bg-surface text-center space-y-4 shadow-sm">
             <div className="w-16 h-16 rounded-lg bg-accentSoft text-accentText mx-auto flex items-center justify-center border border-accent/30">
               <History size={32} />
@@ -122,7 +187,7 @@ export default function HistoryPage({ go, user, setUser }) {
 
                 <div className="flex items-center gap-3 shrink-0">
                   <button
-                    onClick={() => handleDeleteItem(item.id)}
+                    onClick={() => handleDeleteItem(item)}
                     className="p-2 rounded-lg text-xs text-textMuted hover:text-statusErr border border-border hover:border-statusErr/30 bg-surfaceAlt transition-all cursor-pointer"
                     title="Remove from history"
                   >

@@ -20,6 +20,13 @@ import DashboardPage from "./pages/DashboardPage";
 import HistoryPage from "./pages/HistoryPage";
 import AgentSettingsPage from "./pages/AgentSettingsPage";
 import ProfilePage from "./pages/ProfilePage";
+import { supabase } from "./lib/supabase";
+import {
+  clearUserSessionStorage,
+  fetchCurrentUser,
+  getAuthToken,
+  syncSupabaseSessionWithBackend,
+} from "./services/api";
 
 // Single source of truth mapping the app's logical "environments" to real URLs.
 const KEY_TO_PATH = {
@@ -67,9 +74,41 @@ function AppContent() {
     if (user) {
       localStorage.setItem("user", JSON.stringify(user));
     } else {
-      localStorage.removeItem("user");
+      clearUserSessionStorage();
+      if (supabase) {
+        supabase.auth.signOut().catch(() => {});
+      }
     }
   }, [user]);
+
+  // Verify existing backend JWT session or complete Supabase OAuth redirect callback
+  useEffect(() => {
+    let active = true;
+    const syncSession = async () => {
+      if (getAuthToken()) {
+        const verified = await fetchCurrentUser();
+        if (active && verified) {
+          setUser(verified);
+        }
+      } else if (supabase) {
+        const { data } = await supabase.auth.getSession();
+        if (active && data?.session && !user) {
+          try {
+            const backendUser = await syncSupabaseSessionWithBackend(data.session);
+            if (active && backendUser) {
+              setUser(backendUser);
+            }
+          } catch {
+            // Handled inline on AuthPage if user is on /auth
+          }
+        }
+      }
+    };
+    syncSession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("custom_agents", JSON.stringify(customAgents));

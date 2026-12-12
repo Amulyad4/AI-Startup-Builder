@@ -14,7 +14,12 @@ import PipelineStepper from "../components/dashboard/PipelineStepper";
 import RunConsole from "../components/dashboard/RunConsole";
 import RunStatus from "../components/dashboard/RunStatus";
 import { MarketFunnel, ArrChart, UnitEconomics, ScoreMeters } from "../components/charts/Charts";
-import { startStartupGeneration, pollStartupStatus, formatBackendBlueprintToReports } from "../services/api";
+import {
+  startStartupGeneration,
+  pollStartupStatus,
+  formatBackendBlueprintToReports,
+  getUserStorageKey,
+} from "../services/api";
 import { generateDynamicAgentReports } from "../services/agentEngine";
 import { deriveKpis } from "../lib/metrics";
 import { buildReport } from "../lib/reportModel";
@@ -38,7 +43,7 @@ function readIntake() {
   return idea ? { idea, problem: "", audience: "", industry: "Other" } : null;
 }
 
-const cacheKey = (idea) => `blueprint_${idea}`;
+const cacheKey = (idea, user) => `${getUserStorageKey("blueprint", user)}_${idea}`;
 
 /** Where the numbers on screen came from. Never ambiguous. */
 function SourceBadge({ phase, source }) {
@@ -81,10 +86,11 @@ export default function DashboardPage({ go, user, setUser }) {
 
   const changeTab = (t) => { userPickedTab.current = true; setTab(t); };
 
-  /** Save a finished LIVE run to history (never samples, never failures). */
+  /** Save a finished LIVE run to user-scoped local cache (Supabase row is persisted by backend). */
   const saveHistory = useCallback((idea, data, intakeData) => {
     try {
-      const list = readJson("startup_history", []);
+      const histKey = getUserStorageKey("startup_history", user);
+      const list = readJson(histKey, []);
       const score = deriveKpis(data._raw).feasibility;
       const item = {
         id: `hist-${Date.now()}`, title: idea, industry: intakeData.industry || "Other",
@@ -93,9 +99,9 @@ export default function DashboardPage({ go, user, setUser }) {
       };
       const i = list.findIndex((x) => x.title === idea);
       if (i >= 0) list[i] = item; else list.unshift(item);
-      localStorage.setItem("startup_history", JSON.stringify(list));
+      localStorage.setItem(histKey, JSON.stringify(list));
     } catch { /* storage unavailable */ }
-  }, [agents.length]);
+  }, [agents.length, user]);
 
   const run = useCallback(async ({ force = false } = {}) => {
     if (!intake) return;
@@ -104,7 +110,20 @@ export default function DashboardPage({ go, user, setUser }) {
     setError(null); setEvents([]); setDurations({}); setReports(null); setSource(null);
 
     if (!force) {
-      const cached = readJson(cacheKey(intake.idea), null);
+      const loaded = readJson("startup_loaded_blueprint", null);
+      if (loaded?.rawBlueprint && loaded?.intakeData?.idea === intake.idea) {
+        localStorage.removeItem("startup_loaded_blueprint");
+        const formatted = formatBackendBlueprintToReports(loaded.rawBlueprint);
+        const stamped = {
+          ...formatted,
+          _meta: { source: "live", at: loaded.createdAt ? new Date(loaded.createdAt).getTime() : Date.now() },
+        };
+        setReports(stamped); setSource("live"); setStatuses(allDone()); setPhase("done");
+        log("info", "Loaded saved blueprint from Supabase history.");
+        return;
+      }
+
+      const cached = readJson(cacheKey(intake.idea, user), null);
       // Only trust caches that are explicitly marked as real AI output.
       if (cached?._meta?.source === "live" && cached._raw) {
         setReports(cached); setSource("live"); setStatuses(allDone()); setPhase("done");
@@ -123,7 +142,7 @@ export default function DashboardPage({ go, user, setUser }) {
     let announced = null;
 
     try {
-      const task = await startStartupGeneration(intake.idea);
+      const task = await startStartupGeneration(intake.idea, user, intake);
       if (!current()) return;
       log("info", `Task ${task.task_id} accepted. Agents run sequentially.`);
 
@@ -153,7 +172,7 @@ export default function DashboardPage({ go, user, setUser }) {
       const stamped = { ...formatted, _meta: { source: "live", at: Date.now() } };
       setReports(stamped); setSource("live"); setStatuses(allDone()); setPhase("done");
       log("info", "Blueprint complete.");
-      try { localStorage.setItem(cacheKey(intake.idea), JSON.stringify(stamped)); } catch { /* quota */ }
+      try { localStorage.setItem(cacheKey(intake.idea, user), JSON.stringify(stamped)); } catch { /* quota */ }
       saveHistory(intake.idea, stamped, intake);
       if (!userPickedTab.current) setTab("overview");
     } catch (err) {
@@ -166,7 +185,7 @@ export default function DashboardPage({ go, user, setUser }) {
       log("error", `Generation failed: ${msg}`);
       if (!userPickedTab.current) setTab("overview");
     }
-  }, [intake, agents, allDone, log, saveHistory]);
+  }, [intake, agents, allDone, log, saveHistory, user]);
 
   useEffect(() => {
     if (startedOnce.current || !intake) return;

@@ -1,8 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, Eye, EyeOff, ArrowRight, Sparkles, User, AlertCircle, CheckCircle2, ShieldCheck, Terminal, Cpu, Bot, Users } from "lucide-react";
 import Footer from "../components/Footer";
 import AgentConstellation from "../components/landing/AgentConstellation";
+import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import { loginUser, registerUser, syncSupabaseSessionWithBackend } from "../services/api";
 
 const GoogleIcon = (props) => (
   <svg viewBox="0 0 24 24" width="16" height="16" {...props}>
@@ -29,7 +31,48 @@ export default function AuthPage({ go, setUser }) {
   const [password, setPassword] = useState("");
   
   const [errors, setErrors] = useState({});
+  const [authError, setAuthError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(null);
+
+  // Complete Supabase OAuth redirect callback when returning from Google / GitHub
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let active = true;
+
+    const completeOAuth = async (session) => {
+      if (!session || !active) return;
+      setOauthLoading("callback");
+      setAuthError("");
+      try {
+        const backendUser = await syncSupabaseSessionWithBackend(session);
+        if (active && backendUser) {
+          setUser(backendUser);
+          go("dashboard");
+        }
+      } catch (err) {
+        if (active) {
+          setAuthError(err?.message || "Failed to finish OAuth sign in with backend.");
+          setOauthLoading(null);
+        }
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session) completeOAuth(data.session);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) {
+        completeOAuth(session);
+      }
+    });
+
+    return () => {
+      active = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, [go, setUser]);
 
   const validateForm = () => {
     const errs = {};
@@ -46,22 +89,56 @@ export default function AuthPage({ go, setUser }) {
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setAuthError("");
     if (!validateForm()) return;
 
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
-      const userName = isSignUp ? name.trim() : (email.split("@")[0] || "Founder");
-      setUser({ name: userName, email: email.trim() || "founder@startup.com" });
+    try {
+      const authenticatedUser = isSignUp
+        ? await registerUser({
+            email: email.trim(),
+            password,
+            full_name: name.trim(),
+          })
+        : await loginUser({
+            email: email.trim(),
+            password,
+          });
+      setUser(authenticatedUser);
       go("dashboard");
-    }, 500);
+    } catch (err) {
+      setAuthError(err?.message || "Authentication failed. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleOAuth = (provider) => {
-    setUser({ name: `${provider} Founder`, email: `innovator@${provider.toLowerCase()}.com` });
-    go("dashboard");
+  const handleOAuth = async (provider) => {
+    setAuthError("");
+    if (!isSupabaseConfigured || !supabase) {
+      setAuthError(
+        `Real ${provider} login requires VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your frontend environment.`
+      );
+      return;
+    }
+
+    setOauthLoading(provider);
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: provider.toLowerCase(),
+        options: {
+          redirectTo: `${window.location.origin}/auth`,
+        },
+      });
+      if (error) {
+        throw error;
+      }
+    } catch (err) {
+      setAuthError(err?.message || `${provider} sign in failed.`);
+      setOauthLoading(null);
+    }
   };
 
   return (
@@ -134,19 +211,28 @@ export default function AuthPage({ go, setUser }) {
             <div className="space-y-2.5">
               <button
                 type="button"
+                disabled={Boolean(oauthLoading) || submitting}
                 onClick={() => handleOAuth("Google")}
-                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg border border-border bg-surface hover:bg-surfaceAlt text-text text-xs font-semibold outline-none cursor-pointer shadow-xs hover:border-borderContrast transition-all"
+                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg border border-border bg-surface hover:bg-surfaceAlt text-text text-xs font-semibold outline-none cursor-pointer shadow-xs hover:border-borderContrast transition-all disabled:opacity-60"
               >
-                <GoogleIcon /> Continue with Google
+                <GoogleIcon /> {oauthLoading === "Google" ? "Connecting to Google..." : "Continue with Google"}
               </button>
               <button
                 type="button"
+                disabled={Boolean(oauthLoading) || submitting}
                 onClick={() => handleOAuth("GitHub")}
-                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg border border-border bg-surface hover:bg-surfaceAlt text-text text-xs font-semibold outline-none cursor-pointer shadow-xs hover:border-borderContrast transition-all"
+                className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-lg border border-border bg-surface hover:bg-surfaceAlt text-text text-xs font-semibold outline-none cursor-pointer shadow-xs hover:border-borderContrast transition-all disabled:opacity-60"
               >
-                <GithubIcon /> Continue with GitHub
+                <GithubIcon /> {oauthLoading === "GitHub" ? "Connecting to GitHub..." : "Continue with GitHub"}
               </button>
             </div>
+
+            {authError && (
+              <div role="alert" className="p-3 rounded-lg border border-statusErr/40 bg-statusErr/10 text-xs text-statusErr font-semibold flex items-start gap-2">
+                <AlertCircle size={15} className="shrink-0 mt-0.5" />
+                <span>{authError}</span>
+              </div>
+            )}
 
             <div className="flex items-center gap-3 my-2">
               <div className="h-[1px] flex-1 bg-border" />
